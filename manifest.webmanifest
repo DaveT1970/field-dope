@@ -1,0 +1,16 @@
+{
+  "name": "Field dope",
+  "short_name": "Field dope",
+  "description": "Long range ballistics calculator with live weather",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#04080e",
+  "theme_color": "#04080e",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

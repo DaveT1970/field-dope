@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Field dope</title>
+<meta name="claude:search" content="A ballistics calculator for long range rifle shooting, made for phones. Pick a rifle and load, enter range, weather and wind, and read elevation and windage in mil or MOA with turret clicks, plus a printable-style dope card. Cards come from a point-mass G1/G7 solver and can be corrected to the shooter's own recorded field dope. Saved shooting spots, phone location and live weather fill in altitude, latitude, pressure, temperature and wind. Dark sci-fi HUD look with a high-contrast sun mode. Similar to a Kestrel or Applied Ballistics solver.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Field dope">
+<meta name="theme-color" content="#04080e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;800&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#04080e;--panel:#0a1420;--panel2:#0e1c2c;--ink:#e6f6ff;--mute:#7f9bb0;--line:#1b3a52;--cy:#46e6ff;--cy2:#1aa9d6;--hot:#ff6a3d;--ok:#7dffb2;--warn:#ffb347;--glow:0 0 12px rgba(70,230,255,.45);--mono:"Share Tech Mono",ui-monospace,Menlo,monospace;--disp:Orbitron,"Rajdhani",sans-serif}
+body.sun{--bg:#f4f7fa;--panel:#ffffff;--panel2:#e9f0f5;--ink:#03121e;--mute:#3c5568;--line:#9fb4c4;--cy:#0069a8;--cy2:#004f80;--hot:#c2360c;--glow:none}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.45 Rajdhani,system-ui,sans-serif;font-weight:500;overflow-x:clip;padding-bottom:calc(80px + env(safe-area-inset-bottom,0px));
+ background-image:linear-gradient(rgba(70,230,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(70,230,255,.05) 1px,transparent 1px);background-size:28px 28px}
+body.sun{background-image:none}
+.num,.big,#r_in,td,th{font-family:var(--mono)}
+header{background:linear-gradient(180deg,#071322,#04080e);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+body.sun header{background:#03121e}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:760px;margin:0 auto}
+h1{font:800 26px/1.05 var(--disp);letter-spacing:.04em;margin:4px 0;color:#e6f6ff;text-shadow:0 0 14px rgba(70,230,255,.6)}
+h1 span{color:var(--cy)}
+#hdrLoad{color:#7f9bb0;font-size:13px;text-align:right;line-height:1.2}@media(max-width:420px){#hdrLoad{display:none}}
+.hbtn{min-height:36px;padding:0 10px;border-radius:6px;border:1px solid #1b3a52;background:transparent;color:#46e6ff;font:600 14px var(--mono);cursor:pointer}
+.rifles{display:flex;gap:6px;max-width:760px;margin:10px auto 0}
+.rifles button{flex:1;min-height:44px;border:1px solid #1b3a52;border-bottom:0;border-radius:8px 8px 0 0;background:#081423;color:#7f9bb0;font:700 16px var(--disp);letter-spacing:.05em;cursor:pointer}
+.rifles button.on{background:var(--bg);color:#46e6ff;border-color:#46e6ff;box-shadow:0 -4px 16px rgba(70,230,255,.25)}
+body.sun .rifles button.on{color:var(--cy);border-color:var(--cy)}
+main{max-width:760px;margin:0 auto;padding:14px max(16px,env(safe-area-inset-left,0px)) 20px}
+.tab[hidden]{display:none}
+.card{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:14px;margin-bottom:14px;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
+.card::before{content:"";position:absolute;left:0;top:0;width:40px;height:2px;background:var(--cy);box-shadow:var(--glow)}
+h2{font:700 17px var(--disp);letter-spacing:.06em;margin:0 0 8px;line-height:1.2;color:var(--cy)}
+.sub{color:var(--mute);font-size:15px;margin:0 0 10px}
+.hero{background:radial-gradient(120% 80% at 50% 0%,#0f2740,#07111c 70%);border-color:#235b7d}
+body.sun .hero{background:var(--panel)}
+.rng{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;gap:8px;align-items:center}
+.rng button{height:56px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--cy);font:700 30px var(--mono);cursor:pointer}
+.rng .mid{text-align:center}
+#r_in{width:100%;background:transparent;border:0;color:var(--ink);text-align:center;font-size:64px;line-height:1;padding:0;text-shadow:var(--glow)}
+#r_in:focus{outline:1px solid var(--cy);border-radius:4px}
+.unit{font:600 13px var(--disp);letter-spacing:.2em;color:var(--mute);text-transform:uppercase}
+input[type=range]{width:100%;accent-color:var(--cy);height:36px;margin:6px 0 0}
+.out{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}
+.o{background:rgba(4,10,18,.7);border:1px solid var(--line);border-radius:4px;padding:10px 12px}
+body.sun .o{background:var(--panel2)}
+.o .l{font:600 12px var(--disp);letter-spacing:.12em;color:var(--mute);text-transform:uppercase}
+.o .big{font-size:clamp(32px,10.5vw,48px);white-space:nowrap;line-height:1.05;color:var(--cy);text-shadow:var(--glow)}
+.o .big small{font-size:18px;color:var(--mute);text-shadow:none}
+.o .c{font-size:15px;color:var(--ink)}
+.o.el .big{color:var(--hot);text-shadow:0 0 14px rgba(255,106,61,.5)}
+body.sun .o.el .big{text-shadow:none}
+.facts{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:15px;color:var(--mute)}
+.facts b{color:var(--ink);font-family:var(--mono);font-weight:400}
+.warn{margin-top:8px;color:var(--warn);font-size:15px}
+body.sun .warn{color:#a24b00}
+.ret{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:center;margin-top:12px}
+.ret svg{width:150px;height:150px;display:block}
+.ret p{margin:0;font-size:14px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+label{display:block;font-size:14px;color:var(--mute)}
+input,select,textarea{width:100%;font:16px var(--mono);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:9px 10px;min-height:44px;margin-top:3px}
+textarea{font-size:15px;min-height:0}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--cy);outline-offset:1px}
+.chk{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16px}
+.chk input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--cy)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btn{min-height:44px;padding:0 14px;border-radius:4px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font:600 15px Rajdhani,sans-serif;letter-spacing:.03em;cursor:pointer}
+.btn.acc{background:transparent;border-color:var(--cy);color:var(--cy);box-shadow:inset 0 0 12px rgba(70,230,255,.25),var(--glow)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chips button{min-height:40px;padding:0 12px;border-radius:4px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px Rajdhani,sans-serif;cursor:pointer}
+.chips button.on{border-color:var(--cy);color:var(--cy);box-shadow:var(--glow)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:7px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:12px;color:var(--mute);font-weight:400;text-transform:uppercase;letter-spacing:.08em}
+th:first-child,td:first-child{text-align:left}
+td.k{color:var(--hot)}
+tr.here td{background:rgba(70,230,255,.12)}
+body.sun tr.here td{background:#d6ecf8}
+tr.trans td{color:var(--mute)}
+.diff{font-size:14px}
+.bad{color:var(--warn)}
+.note{font-size:14px;color:var(--mute);margin:8px 0 0}
+#wxStat{font-family:var(--mono);font-size:14px;color:var(--ok);margin:6px 0 0}
+body.sun #wxStat{color:#0b6b36}
+#wxStat.err{color:var(--warn)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;background:rgba(4,8,14,.94);border-top:1px solid #1b3a52;padding:6px max(10px,env(safe-area-inset-left,0px)) calc(6px + env(safe-area-inset-bottom,0px));z-index:5;backdrop-filter:blur(8px)}
+nav button{flex:1;min-height:52px;border:1px solid transparent;background:transparent;color:#7f9bb0;font:700 15px var(--disp);letter-spacing:.1em;cursor:pointer;border-radius:4px}
+nav button.on{color:#46e6ff;border-color:#1b3a52;background:#0a1420;text-shadow:0 0 10px rgba(70,230,255,.6)}
+@media(max-width:600px){table{font-size:14px}th,td{padding:6px 4px}}
+@media(max-width:380px){.ret{grid-template-columns:120px minmax(0,1fr)}.ret svg{width:120px;height:120px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1>FIELD<span>·</span>DOPE</h1><span style="display:flex;gap:8px;align-items:center"><span class="num" id="hdrLoad"></span><button class="hbtn" id="sunBtn" aria-pressed="false">SUN</button></span></div>
+  <div class="rifles" id="rifles"></div>
+</header>
+<main>
+<section class="tab" id="tab-solve">
+  <div class="card hero">
+    <div class="rng">
+      <button id="r_minus" aria-label="Closer">−</button>
+      <div class="mid"><input id="r_in" type="number" inputmode="numeric" aria-label="Range"><div class="unit" id="r_unit">yards</div></div>
+      <button id="r_plus" aria-label="Further">+</button>
+    </div>
+    <input type="range" id="r_sl" min="100" max="2000" step="5" aria-label="Range slider">
+    <div class="out">
+      <div class="o el"><div class="l" id="o_elab">Elevation, dial up</div><div class="big" id="o_el">–</div><div class="c" id="o_elc"></div></div>
+      <div class="o"><div class="l">Wind</div><div class="big" id="o_w">–</div><div class="c" id="o_wc"></div></div>
+    </div>
+    <div class="facts" id="facts"></div>
+    <div class="warn" id="warn"></div>
+    <div class="ret"><svg id="ret" viewBox="-75 -75 150 150" aria-label="Reticle hold"></svg><p id="retTxt"></p></div>
+  </div>
+  <div class="card">
+    <h2>Weather and wind</h2>
+    <p class="sub" id="envSub"></p>
+    <div class="btns" style="margin:0 0 4px"><button class="btn acc" id="wxBtn">Use my location and live weather</button><button class="btn" id="cmpBtn">Compass bearing</button></div>
+    <p id="wxStat" aria-live="polite"></p>
+    <div class="grid" style="margin:10px 0">
+      <label>Shooting spot<select id="sp_sel"></select></label>
+      <label>Save these as<input id="sp_name" type="text" placeholder="Spot name"></label>
+    </div>
+    <div class="btns" style="margin:0 0 12px"><button class="btn" id="spSave">Save spot</button><button class="btn" id="spDel">Delete spot</button></div>
+    <div class="grid">
+      <label>Temperature °C<input id="e_temp" type="number" inputmode="decimal" step="0.5"></label>
+      <label>Pressure hPa<input id="e_press" type="number" inputmode="decimal" step="1"></label>
+      <label>Pressure is<select id="e_ptype"><option value="stn">Station (Kestrel)</option><option value="qnh">Sea level (forecast)</option></select></label>
+      <label>Altitude m<input id="e_alt" type="number" inputmode="decimal" step="10"></label>
+      <label>Humidity %<input id="e_rh" type="number" inputmode="decimal" step="5"></label>
+      <label>Shot angle °<input id="e_angle" type="number" inputmode="decimal" step="1"></label>
+      <label>Wind mph<input id="e_wind" type="number" inputmode="decimal" step="1"></label>
+      <label>Wind from (o'clock)<select id="e_clock"></select></label>
+    </div>
+    <div class="grid" style="margin-top:10px">
+      <label>Latitude °<input id="e_lat" type="number" inputmode="decimal" step="0.5"></label>
+      <label>Shooting bearing °<input id="e_az" type="number" inputmode="decimal" step="5"></label>
+    </div>
+    <div class="btns">
+      <label class="chk"><input type="checkbox" id="e_cor"> Coriolis and spin drift</label>
+    </div>
+    <div class="btns"><button class="btn" id="stdDay">Standard day</button>
+      <label style="flex:1;min-width:140px">Range unit<select id="e_ru"><option value="yd">Yards</option><option value="m">Metres</option></select></label></div>
+  </div>
+</section>
+
+<section class="tab" id="tab-card" hidden>
+  <div class="card">
+    <h2 id="cardTitle">Dope card</h2>
+    <p class="sub" id="cardSub"></p>
+    <div class="grid">
+      <label>Step<select id="c_step"><option>25</option><option>50</option><option>100</option></select></label>
+      <label>Out to<input id="c_max" type="number" inputmode="numeric" step="50"></label>
+      <label>Wind column<select id="c_wind"><option value="now">Today's wind</option><option value="10">10 mph full value</option></select></label>
+      <label>Correct to my dope<select id="c_mode"><option value="blend">Blend between my ranges</option><option value="offset">One constant offset</option><option value="math">Off, math only</option></select></label>
+    </div>
+    <div class="scroll" style="margin-top:12px"><table id="cardTbl"></table></div>
+    <p class="note" id="cardNote"></p>
+    <div class="btns"><button class="btn" id="copyCard">Copy card as text</button></div>
+  </div>
+</section>
+
+<section class="tab" id="tab-rifle" hidden>
+  <div class="card">
+    <h2>Load</h2>
+    <div class="chips" id="loads"></div>
+    <div class="grid" id="loadForm"></div>
+    <div class="btns"><button class="btn" id="ldCopy">Copy as new load</button><button class="btn" id="ldDel">Delete load</button></div>
+    <p class="note" id="sgNote"></p>
+  </div>
+  <div class="card">
+    <h2>Rifle and scope</h2>
+    <div class="grid" id="rifleForm"></div>
+  </div>
+  <div class="card">
+    <h2>My recorded dope</h2>
+    <p class="sub">One line per shot: range then what you dialled. Add an x to leave a line out of the correction. Corrections are worked out against the load selected above.</p>
+    <p class="note" id="dopeFit" style="color:var(--ink)"></p>
+    <div id="dopeSessions"></div>
+    <div class="btns"><button class="btn" id="dsAdd">Add a session</button></div>
+  </div>
+  <div class="card">
+    <h2>Move to another device</h2>
+    <p class="sub">Your edits are kept on this device only. Copy them here, then paste on the other device.</p>
+    <textarea id="json" rows="3" placeholder="Paste copied rifles here"></textarea>
+    <div class="btns"><button class="btn" id="jCopy">Copy my rifles</button><button class="btn" id="jImp">Load pasted</button><button class="btn" id="rReset">Reset this rifle to my notes</button></div>
+  </div>
+</section>
+</main>
+<nav><button data-t="solve" class="on">Solve</button><button data-t="card">Card</button><button data-t="rifle">Rifle</button></nav>
+
+<script>
+{
+const G7 = [[0,.1198],[.05,.1197],[.1,.1196],[.15,.1194],[.2,.1193],[.25,.1194],[.3,.1194],[.35,.1194],[.4,.1193],[.45,.1193],[.5,.1194],[.55,.1193],[.6,.1194],[.65,.1197],[.7,.1202],[.725,.1207],[.75,.1215],[.775,.1226],[.8,.1242],[.825,.1266],[.85,.1306],[.875,.1368],[.9,.1464],[.925,.166],[.95,.2054],[.975,.2993],[1,.3803],[1.025,.4015],[1.05,.4043],[1.075,.4034],[1.1,.4014],[1.125,.3987],[1.15,.3955],[1.2,.3884],[1.25,.381],[1.3,.3732],[1.35,.3657],[1.4,.358],[1.5,.344],[1.55,.3376],[1.6,.3315],[1.65,.326],[1.7,.3209],[1.75,.316],[1.8,.3117],[1.85,.3078],[1.9,.3042],[1.95,.301],[2,.298],[2.05,.2951],[2.1,.2922],[2.15,.2892],[2.2,.2864],[2.25,.2835],[2.3,.2807],[2.35,.2779],[2.4,.2752],[2.45,.2725],[2.5,.2697],[2.55,.267],[2.6,.2643],[2.65,.2615],[2.7,.2588],[2.75,.2561],[2.8,.2533],[2.85,.2506],[2.9,.2479],[2.95,.2451],[3,.2424],[3.1,.2368],[3.2,.2313],[3.3,.2258],[3.4,.2205],[3.5,.2154],[4,.1951]];
+const G1 = [[0,.2629],[.05,.2558],[.1,.2487],[.15,.2413],[.2,.2344],[.25,.2278],[.3,.2214],[.35,.2155],[.4,.2104],[.45,.2061],[.5,.2032],[.55,.202],[.6,.2034],[.7,.2165],[.725,.223],[.75,.2313],[.775,.2417],[.8,.2546],[.825,.2706],[.85,.2901],[.875,.3136],[.9,.3415],[.925,.3734],[.95,.4084],[.975,.4448],[1,.4805],[1.025,.5136],[1.05,.5427],[1.075,.5677],[1.1,.5883],[1.125,.6053],[1.15,.6191],[1.2,.6393],[1.25,.6518],[1.3,.6589],[1.35,.6621],[1.4,.6625],[1.45,.6607],[1.5,.6573],[1.55,.6528],[1.6,.6474],[1.65,.6413],[1.7,.6347],[1.75,.628],[1.8,.621],[1.85,.6141],[1.9,.6072],[1.95,.6003],[2,.5934],[2.05,.5867],[2.1,.5804],[2.15,.5743],[2.2,.5685],[2.25,.563],[2.3,.5577],[2.35,.5527],[2.4,.5481],[2.45,.5438],[2.5,.5397],[2.6,.5325],[2.7,.5264],[2.8,.5211],[2.9,.5168],[3,.5133],[3.1,.5105],[3.2,.5084],[3.3,.5067],[3.4,.5054],[3.5,.504],[4,.4989]];
+
+const FPS=.3048, YD=.9144, MOA=Math.PI/10800, KEY='fielddope.v1';
+const cdv=(t,m)=>{if(m<=t[0][0])return t[0][1];for(let i=1;i<t.length;i++)if(m<=t[i][0]){const[a,c]=t[i-1],[b,d]=t[i];return c+(d-c)*(m-a)/(b-a)}return t[t.length-1][1]};
+
+// ---------- Dave's data (from the project notes, Nov 2026) ----------
+const DEF=[
+ {id:'300prc',corr:'blend',name:'300 PRC',rifle:'Ruger Precision Rifle, 26 in',scope:'Meopta Optika6 5-30x56 FFP',units:'mil',click:0.1,sh:55,zero:100,twist:8.5,load:0,
+  loads:[
+   {name:'Factory 225 gr',w:225,bc:0.391,type:'G7',mv:2700,len:1.56,dia:0.308,sd:12},
+   {name:'230 gr A-Tip (planned)',w:230,bc:0.402,type:'G7',mv:2650,len:1.62,dia:0.308,sd:0}],
+  dope:[
+   {name:'Session 1, 200 m zero',zero:200,zu:'m',ru:'m',unit:'mil',txt:'300 1.3\n400 2.3\n500 3.3\n600 4.3\n700 5.1\n800 6.1\n900 7.3'},
+   {name:'Session 2 (20 Nov), 100 yd zero',zero:100,zu:'yd',ru:'yd',unit:'mil',ld:'Factory 225 gr',txt:'1080 10.5 x\n1300 12.4\n1760 19.5 x'}]},
+ {id:'308',corr:'offset',name:'.308',rifle:'Tikka, Krieger 24 in 1:10',scope:'IOR',units:'moa',click:0.25,sh:50,zero:100,twist:10,load:0,
+  loads:[
+   {name:'178 ELD-M',w:178,bc:0.275,type:'G7',mv:2720,len:1.35,dia:0.308,sd:6.2},
+   {name:'178 ELD-X',w:178,bc:0.276,type:'G7',mv:2734,len:1.37,dia:0.308,sd:7.4},
+   {name:'176 A-Tip',w:176,bc:0.300,type:'G7',mv:2700,len:1.45,dia:0.308,sd:5}],
+  dope:[
+   {name:'20 Nov, 178 ELD-M, 100 yd zero',zero:100,zu:'yd',ru:'yd',unit:'moa',ld:'178 ELD-M',txt:'740 17.0\n965 28.9\n1080 35.0'},
+   {name:'20 Nov, 176 A-Tip, 100 yd zero',zero:100,zu:'yd',ru:'yd',unit:'moa',ld:'176 A-Tip',txt:'1200 39.0\n1300 45.5'},
+   {name:'Earlier session 2, 100 yd zero',zero:100,zu:'yd',ru:'yd',unit:'moa',ld:'178 ELD-M',txt:'640 8.3 x\n860 20.3 x\n1080 29.0 x'}]},
+ {id:'223',corr:'blend',name:'.223',rifle:'Tikka, Krieger 24 in 1:9',scope:'Meopta hunting',units:'moa',click:0.25,sh:45,zero:100,twist:9,load:0,
+  loads:[{name:'75 ELD-M',w:75,bc:0.237,type:'G7',mv:2814,len:1.04,dia:0.224,sd:12}],
+  dope:[]}
+];
+const ENV0={temp:15,press:1013,ptype:'stn',alt:0,rh:50,angle:0,wind:10,clock:9,lat:54,az:0,cor:true};
+const clone=o=>JSON.parse(JSON.stringify(o));
+let S;
+const start=d=>{
+  let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY))}catch{}
+  S=(d&&Object.keys(d).length)?d:saved||{};
+  S.rifles=S.rifles||clone(DEF);S.env={...ENV0,...S.env};
+  S.rid=S.rid||'300prc';S.range=S.range||1000;S.ru=S.ru||'yd';S.tab=S.tab||'solve';
+  S.card={step:100,max:1760,wind:'now',mode:'corr',...S.card};S.spots=S.spots||[];
+  if((S.dv|0)<2){for(const r of S.rifles){const d=DEF.find(x=>x.id===r.id);if(!d)continue;r.corr=d.corr;if(r.id!=='223')r.dope=clone(d.dope)}S.dv=2}
+  window.claude?.hot?.snapshot?.(()=>S);
+  boot();
+};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const R=()=>S.rifles.find(r=>r.id===S.rid)||S.rifles[0];
+const L=()=>{const r=R();return r.loads[Math.min(r.load,r.loads.length-1)]};
+const RU=()=>S.ru==='yd'?YD:1;
+const toU=(rad,u)=>u==='moa'?rad/MOA:rad*1000, fromU=(v,u)=>u==='moa'?v*MOA:v/1000;
+
+// ---------- Physics ----------
+function air(tC,pH,rh){const T=tC+273.15,es=6.1078*10**(7.5*tC/(tC+237.3)),pv=rh/100*es,pd=pH-pv;
+  return {rho:(pd*100)/(287.058*T)+(pv*100)/(461.495*T),sos:331.3*Math.sqrt(1+tC/273.15),tC,pH}}
+const STD=air(15,1013.25,0);
+function envSI(e,withWind=true,windOverride){
+  const p=e.ptype==='qnh'?e.press*(1-2.25577e-5*e.alt)**5.25588:e.press;
+  const a=air(+e.temp,p,+e.rh), ws=(windOverride??+e.wind)*0.44704, th=(+e.clock%12)*Math.PI/6;
+  const O=7.292115e-5*2, ph=e.lat*Math.PI/180, A=e.az*Math.PI/180;
+  return {...a,stn:p,ang:(+e.angle||0)*Math.PI/180,
+    wind:withWind?[-ws*Math.cos(th),0,-ws*Math.sin(th)]:[0,0,0],
+    om:e.cor?[O*Math.cos(ph)*Math.cos(A),O*Math.sin(ph),-O*Math.cos(ph)*Math.sin(A)]:[0,0,0],cor:!!e.cor}
+}
+const CALM={...STD,ang:0,wind:[0,0,0],om:[0,0,0],cor:false};
+// Miller stability, corrected for velocity and air
+function sg(ld,twist,E){if(!twist||!ld.len||!ld.dia)return 0;const t=twist/ld.dia,l=ld.len/ld.dia;
+  let s=30*ld.w/(t*t*ld.dia**3*l*(1+l*l));s*=Math.cbrt(ld.mv/2800);
+  const tF=E.tC*9/5+32,pin=E.pH*0.02953;return s*(tF+460)/519*29.92/pin}
+// Point-mass flight along the line of sight. x downrange, y up (perpendicular to LOS), z right.
+function fly(ld,sh,E,th,ranges,spinSg=0){
+  const tab=ld.type==='G1'?G1:G7,k=Math.PI/(8*ld.bc*703.0696),g=9.80665,mv=ld.mv*FPS;
+  const ga=[-g*Math.sin(E.ang),-g*Math.cos(E.ang),0],W=E.wind,O=E.om;
+  const acc=v=>{const rx=v[0]-W[0],ry=v[1]-W[1],rz=v[2]-W[2],vr=Math.hypot(rx,ry,rz),f=E.rho*cdv(tab,vr/E.sos)*vr*k;
+    return[-f*rx+ga[0]-(O[1]*v[2]-O[2]*v[1]),-f*ry+ga[1]-(O[2]*v[0]-O[0]*v[2]),-f*rz-(O[0]*v[1]-O[1]*v[0])]};
+  let p=[0,0,0],v=[mv*Math.cos(th),mv*Math.sin(th),0],t=0,i=0;const dt=.0008,out=[],max=ranges[ranges.length-1];
+  while(i<ranges.length&&t<9){
+    const a1=acc(v),vm=[v[0]+a1[0]*dt/2,v[1]+a1[1]*dt/2,v[2]+a1[2]*dt/2],a2=acc(vm);
+    const pn=[p[0]+vm[0]*dt,p[1]+vm[1]*dt,p[2]+vm[2]*dt],vn=[v[0]+a2[0]*dt,v[1]+a2[1]*dt,v[2]+a2[2]*dt];t+=dt;
+    while(i<ranges.length&&pn[0]>=ranges[i]){const r=ranges[i],f=(r-p[0])/(pn[0]-p[0]),tt=t-dt+dt*f;
+      const y=p[1]+(pn[1]-p[1])*f-sh,z=p[2]+(pn[2]-p[2])*f+(spinSg?1.25*(spinSg+1.2)*tt**1.83*.0254:0);
+      const vel=Math.hypot(...v)+(Math.hypot(...vn)-Math.hypot(...v))*f;
+      out.push({r,drop:y,el:-Math.atan2(y,r),drift:z,wd:Math.atan2(z,r),tof:tt,vel,mach:vel/E.sos});i++}
+    p=pn;v=vn;if(p[0]>max+1)break}
+  return out}
+function zeroTh(ld,sh,zr){let lo=-.02,hi=.05,th=0;for(let n=0;n<44;n++){th=(lo+hi)/2;const r=fly(ld,sh,CALM,th,[zr])[0];
+  if(!r||r.drop<0)lo=th;else hi=th}return th}
+
+// ---------- Solve for a rifle ----------
+const zc=new Map();
+function rifleZero(r,ld,zr){const key=[ld.mv,ld.bc,ld.type,r.sh,zr].join();if(!zc.has(key))zc.set(key,zeroTh(ld,r.sh/1000,zr));return zc.get(key)}
+const parseDope=s=>s.txt.split('\n').map(l=>l.trim().split(/[\s,;]+/)).filter(a=>a.length>=2&&isFinite(+a[0])&&isFinite(+a[1])&&+a[0]>0).map(a=>({r:+a[0],e:+a[1],off:/^x/i.test(a[2]||'')}));
+// Corrections: recorded minus math at each point (each session solved with its own zero), as angle vs range in metres
+function corrections(r,ld){
+  const pts=[];
+  for(const s of r.dope){s._rows=null;if(s.ld&&ld.name&&s.ld!==ld.name)continue;const ds=parseDope(s);if(!ds.length)continue;
+    const zm=s.zero*(s.zu==='yd'?YD:1),rm=s.ru==='yd'?YD:1,th=rifleZero(r,ld,zm);
+    const list=ds.map(d=>({...d,m:d.r*rm})).sort((a,b)=>a.m-b.m);
+    const rows=fly(ld,r.sh/1000,CALM,th,list.map(d=>d.m));
+    list.forEach((d,i)=>{const row=rows[i];if(!row)return;const math=toU(row.el,s.unit);
+      d.math=math;d.delta=d.e-math;d.unit=s.unit;d.sess=s.name;if(!d.off)pts.push([d.m,fromU(d.e,s.unit)-row.el])});
+    s._rows=list}
+  pts.sort((a,b)=>a[0]-b[0]);return pts}
+// Constant offset: one shift that best fits every point (a zero or turret reference error), with the scatter left over
+function fitOffset(pts){if(!pts.length)return{c:0,rms:0,n:0};const c=pts.reduce((a,p)=>a+p[1],0)/pts.length;return{c,rms:Math.sqrt(pts.reduce((a,p)=>a+(p[1]-c)**2,0)/pts.length),n:pts.length}}
+function corrAt(pts,m,zm,mode='blend'){if(!pts.length||mode==='math')return 0;if(mode==='offset'){const p0=pts.find(p=>p[0]>zm);if(!p0||m<=zm)return 0;return fitOffset(pts).c*Math.min(1,(m-zm)/(p0[0]-zm))}const P=[[zm,0],...pts.filter(p=>p[0]>zm)];
+  if(m<=P[0][0])return 0;for(let i=1;i<P.length;i++)if(m<=P[i][0]){const[a,c]=P[i-1],[b,d]=P[i];return c+(d-c)*(m-a)/(b-a)}return P[P.length-1][1]}
+function solveRanges(ms,windOverride){
+  const r=R(),ld=L(),zm=r.zero*YD,th=rifleZero(r,ld,zm),E=envSI(S.env,true,windOverride),s=sg(ld,r.twist,E);
+  const rows=fly(ld,r.sh/1000,E,th,ms,E.cor?s:0),pts=corrections(r,ld);
+  const mode=r.corr||'blend';rows.forEach(x=>{x.corr=corrAt(pts,x.r,zm,mode)});
+  return {rows,E,sg:s,pts}}
+
+// ---------- Location, live weather, compass ----------
+const inFrame=(()=>{try{return window.self!==window.top}catch{return true}})();
+const wxMsg=(t,err)=>{const e=$('wxStat');e.textContent=t;e.className=err?'err':''};
+function clockFromDir(){if(S.wxDir==null)return;const rel=((S.wxDir-S.env.az)%360+360)%360;S.env.clock=Math.round(rel/30)%12||12}
+async function liveWx(){
+  wxMsg('Finding you…');let pos;
+  try{pos=await new Promise((ok,no)=>{if(!navigator.geolocation)return no(new Error('no GPS'));navigator.geolocation.getCurrentPosition(ok,no,{enableHighAccuracy:true,timeout:20000,maximumAge:60000})})}
+  catch(e){return wxMsg(inFrame?'Location is blocked inside Claude. Open the GitHub version on your phone for GPS and live weather.':`No location (${e.message||'refused'}). On iPhone: Settings, Privacy, Location Services, Safari Websites.`,1)}
+  const c0=pos.coords;S.env.lat=Math.round(c0.latitude*10)/10;wxMsg('Got your position. Fetching weather…');
+  try{
+    const u=`https://api.open-meteo.com/v1/forecast?latitude=${c0.latitude.toFixed(4)}&longitude=${c0.longitude.toFixed(4)}&current=temperature_2m,relative_humidity_2m,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=mph`;
+    const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json(),c=j.current;
+    const alt=Math.round(Number.isFinite(j.elevation)?j.elevation:(c0.altitude??S.env.alt));
+    Object.assign(S.env,{temp:Math.round(c.temperature_2m*10)/10,press:Math.round(c.pressure_msl),ptype:'qnh',alt,rh:Math.round(c.relative_humidity_2m),wind:Math.round(c.wind_speed_10m)});
+    S.wxDir=Math.round(c.wind_direction_10m);S.wxAt=Date.now();clockFromDir();
+    wxMsg(`Live ${new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}: ${S.env.temp}°C, ${S.env.press} hPa sea level, ${S.env.rh}%, alt ${alt} m. Wind ${S.env.wind} mph (gusts ${Math.round(c.wind_gusts_10m)}) from ${S.wxDir}°, which is ${S.env.clock} o'clock on a ${S.env.az}° bearing.`);
+  }catch(e){if(Number.isFinite(c0.altitude))S.env.alt=Math.round(c0.altitude);wxMsg(`Weather not reachable (${e.message}). Latitude${Number.isFinite(c0.altitude)?' and GPS altitude':''} set; type the weather in.`,1)}
+  save();fillEnv();sgNote();solveNow();renderCard()}
+async function compass(){
+  try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){if(await DeviceOrientationEvent.requestPermission()!=='granted')throw new Error('compass not allowed')}}
+  catch(e){return wxMsg(inFrame?'The compass is blocked inside Claude. Use the GitHub version.':`No compass (${e.message}).`,1)}
+  wxMsg('Hold the phone flat, top edge pointing at the target…');let n=0,done=false;
+  const h=e=>{const hd=e.webkitCompassHeading??(e.absolute&&e.alpha!=null?(360-e.alpha)%360:null);if(hd==null||done)return;if(++n<20)return;done=true;
+    removeEventListener('deviceorientation',h);removeEventListener('deviceorientationabsolute',h);
+    S.env.az=Math.round(hd);clockFromDir();save();fillEnv();solveNow();renderCard();wxMsg(`Bearing ${S.env.az}° (magnetic, about 1° off true in the UK)${S.wxDir!=null?`. Wind now ${S.env.clock} o'clock`:''}.`)};
+  addEventListener('deviceorientation',h);addEventListener('deviceorientationabsolute',h);
+  setTimeout(()=>{if(!done){done=true;removeEventListener('deviceorientation',h);removeEventListener('deviceorientationabsolute',h);wxMsg(inFrame?'The compass is blocked inside Claude. Use the GitHub version.':'No compass reading came through.',1)}},6000)}
+function setSun(on){S.sun=!!on;document.body.classList.toggle('sun',S.sun);$('sunBtn').setAttribute('aria-pressed',String(S.sun));$('sunBtn').textContent=S.sun?'NIGHT':'SUN';document.querySelector('meta[name=theme-color]').content=S.sun?'#03121e':'#04080e'}
+
+// ---------- UI ----------
+const fmt=(v,u)=>(v=Math.abs(v)<(u==='moa'?.125:.05)?0:v,u==='moa'?(Math.round(v*4)/4).toFixed(2):v.toFixed(1));
+function boot(){
+  $('e_clock').innerHTML=[12,1,2,3,4,5,6,7,8,9,10,11].map(c=>`<option value="${c}">${c}${c===12?' head':c===6?' tail':c===3?' from right':c===9?' from left':''}</option>`).join('');
+  setSun(S.sun);bind();renderAll();showTab(S.tab);
+  if(!inFrame&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}
+function renderAll(){renderRifles();fillEnv();renderLoad();renderRifleForm();renderDope();solveNow();renderCard()}
+function renderRifles(){$('rifles').innerHTML=S.rifles.map(r=>`<button data-r="${esc(r.id)}" class="${r.id===S.rid?'on':''}">${esc(r.name)}</button>`).join('');
+  $('hdrLoad').textContent=`${L().name} · ${L().mv} fps`}
+function fillSpots(){$('sp_sel').innerHTML='<option value="">None picked</option>'+S.spots.map((x,i)=>`<option value="${i}"${S.spot==i&&S.spot!==''?' selected':''}>${esc(x.name)} · ${esc(x.alt)} m</option>`).join('')}
+function fillEnv(){fillSpots();for(const k of['temp','press','ptype','alt','rh','angle','wind','clock','lat','az'])$('e_'+k).value=S.env[k];$('e_cor').checked=S.env.cor;$('e_ru').value=S.ru;
+  $('r_unit').textContent=S.ru==='yd'?'yards':'metres';$('r_sl').max=S.ru==='yd'?2000:1850;$('r_sl').min=S.ru==='yd'?100:100;
+  $('c_step').value=S.card.step;$('c_max').value=S.card.max;$('c_wind').value=S.card.wind;$('c_mode').value=R().corr||'blend'}
+function dirTxt(rad,u,click){const v=toU(rad,u),side=v>0?'L':'R';return{v:Math.abs(v),side,clicks:Math.round(Math.abs(v)/click)}}
+function solveNow(){
+  const r=R(),ld=L(),u=r.units,ul=u==='moa'?'MOA':'mil';
+  $('r_in').value=S.range;$('r_sl').value=S.range;
+  const m=S.range*RU(),{rows,E,sg:s,pts}=solveRanges([m]),x=rows[0];
+  const da=145442.16*(1-(E.rho/1.225)**0.234969);
+  $('envSub').textContent=`Air density ${E.rho.toFixed(3)} kg/m³, density altitude ${Math.round(da).toLocaleString()} ft${S.env.ptype==='qnh'?`, station pressure ${E.stn.toFixed(0)} hPa`:''}. Zero assumed set on a standard day.`;
+  if(!x){$('o_el').textContent='–';$('warn').textContent='Out of range for this load.';return}
+  const useC=(R().corr||'blend')!=='math'&&pts.length, el=x.el+(useC?x.corr:0), ev=toU(el,u), w=dirTxt(x.wd,u,r.click);
+  $('o_elab').textContent=useC?(R().corr==='offset'?'Elevation, math plus my offset':'Elevation, corrected to my dope'):'Elevation, math only';
+  $('o_el').innerHTML=`${ev<0?'D ':''}${fmt(Math.abs(ev),u)}<small> ${ul}</small>`;
+  $('o_elc').textContent=`${Math.round(Math.abs(ev)/r.click)} clicks ${ev<0?'down':'up'}${useC?` · math ${fmt(toU(x.el,u),u)}`:''}`;
+  $('o_w').innerHTML=w.v<0.05?`0<small> ${ul}</small>`:`${w.side} ${fmt(w.v,u)}<small> ${ul}</small>`;
+  $('o_wc').textContent=w.v<0.05?'No wind hold':`Hold or dial ${w.clicks} clicks ${w.side==='L'?'left':'right'}`;
+  const ftlb=ld.w*(x.vel/FPS)**2/450436, dropIn=-x.drop/0.0254;
+  $('facts').innerHTML=[['Velocity',`${Math.round(x.vel/FPS)} fps`],['Mach',x.mach.toFixed(2)],['Time',`${x.tof.toFixed(2)} s`],['Energy',`${Math.round(ftlb)} ft·lb`],['Drop',`${Math.round(dropIn)} in`],['Stability',s?s.toFixed(2):'–']].map(([a,b])=>`<span>${a} <b>${b}</b></span>`).join('');
+  const wn=[];if(x.mach<1)wn.push('Subsonic here: expect much bigger spread.');else if(x.mach<1.2)wn.push('Transonic zone: the least reliable numbers on the card.');
+  if(s&&s<1.3)wn.push(`Stability ${s.toFixed(2)} is marginal (1.5+ wanted). Expect BC loss in cold dense air.`);
+  if(!useC&&(R().corr||'blend')!=='math')wn.push('No recorded dope for this rifle yet, so this is the math.');
+  $('warn').textContent=wn.join(' ');
+  drawRet(u,toU(x.wd,u),ev);
+}
+function drawRet(u,wd,ev){
+  const span=u==='moa'?16:5,k=70/span,step=u==='moa'?2:1,ul=u==='moa'?'MOA':'mil';let g='';
+  const sun=document.body.classList.contains('sun'),lc=sun?'#03121e':'#46e6ff';g+=`<circle r="72" fill="${sun?'#ffffff':'#020910'}" stroke="${lc}" stroke-width="1.5"/><circle r="72" fill="none" stroke="${lc}" stroke-opacity=".25" stroke-width="6"/>`;
+  g+=`<line x1="-72" y1="0" x2="72" y2="0" stroke="${lc}" stroke-width="1"/><line x1="0" y1="-72" x2="0" y2="72" stroke="${lc}" stroke-width="1"/>`;
+  for(let i=-span;i<=span;i+=step){if(!i)continue;const p=i*k,h=(i%(step*5)===0)?6:3.5;g+=`<line x1="${p}" y1="${-h}" x2="${p}" y2="${h}" stroke="${lc}" stroke-width="1.2"/><line x1="${-h}" y1="${p}" x2="${h}" y2="${p}" stroke="${lc}" stroke-width="1.2"/>`}
+  const hx=-wd*k;
+  if(Math.abs(hx)<70)g+=`<circle cx="${hx}" cy="0" r="5" fill="#ff6a3d" stroke="${sun?'#000':'#fff'}" stroke-width="1.5"/>`;
+  const hy=-ev*k;if(Math.abs(hy)<70&&Math.abs(hx)<70&&Math.abs(ev)>0.05)g+=`<circle cx="${hx}" cy="${hy}" r="6" fill="none" stroke="#ff6a3d" stroke-width="2" stroke-dasharray="3 2"/>`;
+  $('ret').innerHTML=g;
+  $('retTxt').innerHTML=`Solid dot: where to hold with the elevation dialled. Dashed ring: the hold if you don't dial${Math.abs(hy)>=70?' (off this reticle at this range)':''}. Marks every ${step} ${ul}${R().id==='300prc'?' on the FFP reticle':''}.`;
+}
+function cardRows(){
+  const step=+S.card.step,max=+S.card.max,ms=[];for(let v=step;v<max-1e-6;v+=step)ms.push(v*RU());ms.push(max*RU());
+  return solveRanges(ms,S.card.wind==='10'?10:undefined)}
+function renderCard(){
+  const r=R(),ld=L(),u=r.units,ul=u==='moa'?'MOA':'mil',{rows,E,pts}=cardRows(),useC=(R().corr||'blend')!=='math'&&pts.length;
+  const windTxt=S.card.wind==='10'?'10 mph full value':`${S.env.wind} mph from ${S.env.clock} o'clock`;
+  $('cardTitle').textContent=`${r.name} · ${ld.name}`;
+  $('cardSub').textContent=`${ld.mv} fps, ${ld.type} ${ld.bc}, ${r.zero} yd zero. ${E.tC}°C, ${E.stn.toFixed(0)} hPa. Wind ${windTxt}. ${ul}, ${r.click} per click.`;
+  const near=S.range;
+  $('cardTbl').innerHTML=`<thead><tr><th>${S.ru}</th>${useC?'<th>Dial</th><th>Math</th>':'<th>Dial</th>'}<th>Clicks</th><th>Wind</th><th>fps</th></tr></thead><tbody>`+
+   rows.map(x=>{const rv=Math.round(x.r/RU()),el=toU(x.el+(useC?x.corr:0),u),w=toU(x.wd,u);
+    return `<tr class="${Math.abs(rv-near)<+S.card.step/2?'here':''} ${x.mach<1.2?'trans':''}"><td>${rv}</td><td class="k">${fmt(el,u)}</td>${useC?`<td>${fmt(toU(x.el,u),u)}</td>`:''}<td>${Math.round(el/r.click)}</td><td>${w>0?'L':'R'} ${fmt(Math.abs(w),u)}</td><td>${Math.round(x.vel/FPS)}</td></tr>`}).join('')+'</tbody>';
+  const fo=fitOffset(pts);
+  $('cardNote').textContent=(useC?(r.corr==='offset'?`Dial column is the math plus one constant offset of ${fo.c>0?'+':''}${fmt(toU(fo.c,u),u)} ${ul}, the average gap across your ${fo.n} recorded points (they scatter ±${fmt(toU(fo.rms,u),u)} around it). It eases in from nothing at your zero to the full offset at your closest recorded range. `:`Dial column is the math corrected to your recorded dope: the gap between what you dialled and the math is blended between your recorded ranges and held past the last one. `):'')+`Grey rows are under Mach 1.2. Wind includes spin drift${S.env.cor?' and Coriolis':''}. Same solver as the Long range moor simulator.`;
+}
+function renderLoad(){
+  const r=R(),ld=L();
+  $('loads').innerHTML=r.loads.map((l,i)=>`<button data-ld="${i}" class="${i===r.load?'on':''}">${esc(l.name)}</button>`).join('');
+  const f=[['name','Name','text'],['mv','Muzzle velocity fps'],['bc','BC'],['type','Drag model','sel'],['w','Bullet weight gr'],['len','Bullet length in'],['dia','Diameter in'],['sd','MV SD fps']];
+  $('loadForm').innerHTML=f.map(([k,lab,t])=>t==='sel'?`<label>${lab}<select id="ld_${k}" data-ld-k="${k}"><option${ld[k]==='G7'?' selected':''}>G7</option><option${ld[k]==='G1'?' selected':''}>G1</option></select></label>`
+    :`<label>${lab}<input id="ld_${k}" data-ld-k="${k}" ${t==='text'?'type="text"':'type="number" inputmode="decimal" step="any"'} value="${esc(ld[k]??'')}"></label>`).join('');
+  sgNote()}
+function sgNote(){const r=R(),ld=L(),E=envSI(S.env),s=sg(ld,r.twist,E),sc=sg(ld,r.twist,{...E,...air(-5,1030,80)});
+  $('sgNote').textContent=s?`Miller stability ${s.toFixed(2)} today, ${sc.toFixed(2)} on a −5°C high-pressure day (1.5 or more is fully stable). Bullet lengths are estimates, so measure yours and put them in.`:'Add bullet length, diameter and twist to see stability.'}
+function renderRifleForm(){const r=R();
+  const f=[['name','Short name','text'],['scope','Scope','text'],['units','Turret units','u'],['click','Click value'],['sh','Sight height mm'],['zero','Zero yd'],['twist','Twist in per turn']];
+  $('rifleForm').innerHTML=f.map(([k,lab,t])=>t==='u'?`<label>${lab}<select id="rf_${k}" data-rf-k="${k}"><option value="mil"${r.units==='mil'?' selected':''}>mil</option><option value="moa"${r.units==='moa'?' selected':''}>MOA</option></select></label>`
+    :`<label>${lab}<input id="rf_${k}" data-rf-k="${k}" ${t==='text'?'type="text"':'type="number" inputmode="decimal" step="any"'} value="${esc(r[k]??'')}"></label>`).join('')+
+    `<p class="note" style="grid-column:1/-1">Sight heights are estimates until you measure them (centre of scope to centre of bore).</p>`}
+function renderDope(){const r=R(),ld=L(),pts=corrections(r,ld),fo=fitOffset(pts),u=r.units,ul=u==='moa'?'MOA':'mil';
+  $('dopeFit').textContent=pts.length?`With ${ld.name}: ${fo.n} point${fo.n>1?'s':''} in use. One constant offset of ${fo.c>0?'+':''}${fmt(toU(fo.c,u),u)} ${ul} fits them to ±${fmt(toU(fo.rms,u),u)}. Now using: ${({blend:'blend between my ranges',offset:'one constant offset',math:'math only'})[r.corr||'blend']} (change it on the Card tab).`:`No recorded dope for ${ld.name} yet.`;
+  $('dopeSessions').innerHTML=r.dope.map((s,i)=>{const rows=s._rows||[],ul=s.unit==='moa'?'MOA':'mil';
+   return `<div style="border-top:1px solid var(--line);padding-top:10px;margin-top:10px">
+   <div class="grid"><label style="grid-column:1/-1">Session<input id="ds_${i}_name" data-ds="${i}" data-k="name" type="text" value="${esc(s.name)}"></label>
+   <label>Zero<input id="ds_${i}_zero" data-ds="${i}" data-k="zero" type="number" inputmode="decimal" value="${esc(s.zero)}"></label>
+   <label>Zero unit<select id="ds_${i}_zu" data-ds="${i}" data-k="zu"><option value="yd"${s.zu==='yd'?' selected':''}>yd</option><option value="m"${s.zu==='m'?' selected':''}>m</option></select></label>
+   <label>Ranges in<select id="ds_${i}_ru" data-ds="${i}" data-k="ru"><option value="yd"${s.ru==='yd'?' selected':''}>yd</option><option value="m"${s.ru==='m'?' selected':''}>m</option></select></label>
+   <label>Dialled in<select id="ds_${i}_unit" data-ds="${i}" data-k="unit"><option value="mil"${s.unit==='mil'?' selected':''}>mil</option><option value="moa"${s.unit==='moa'?' selected':''}>MOA</option></select></label>
+   <label style="grid-column:1/-1">Load used<select id="ds_${i}_ld" data-ds="${i}" data-k="ld"><option value="">Any load</option>${r.loads.map(l=>`<option${s.ld===l.name?' selected':''}>${esc(l.name)}</option>`).join('')}</select></label>
+   <label style="grid-column:1/-1">Dope<textarea id="ds_${i}_txt" data-ds="${i}" data-k="txt" rows="${Math.max(3,s.txt.split('\n').length)}">${esc(s.txt)}</textarea></label></div>
+   ${s.ld&&s.ld!==ld.name?`<p class="note">Used when ${esc(s.ld)} is the selected load.</p>`:''}
+   ${rows.length?`<div class="scroll"><table class="diff"><thead><tr><th>${s.ru}</th><th>Dialled</th><th>Math</th><th>Gap</th></tr></thead><tbody>${rows.map(d=>`<tr><td>${d.r}${d.off?' (left out)':''}</td><td>${fmt(d.e,s.unit)}</td><td>${d.math!=null?fmt(d.math,s.unit):'–'}</td><td class="${Math.abs(d.delta)>(s.unit==='moa'?2:0.6)?'bad':''}">${d.delta!=null?(d.delta>0?'+':'')+fmt(d.delta,s.unit):'–'}</td></tr>`).join('')}</tbody></table></div>`:''}
+   <div class="btns"><button class="btn" data-dsdel="${i}">Delete session</button></div></div>`}).join('')||'<p class="note">No recorded dope yet. Add a session after your next outing and the card will follow it.</p>'}
+
+let tmr;const later=(fn)=>{clearTimeout(tmr);tmr=setTimeout(fn,120)};
+const recalc=()=>{save();later(()=>{solveNow();renderCard();renderRifles()})};
+function showTab(t){S.tab=t;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  document.querySelectorAll('.tab').forEach(x=>x.hidden=x.id!=='tab-'+t);save();window.scrollTo(0,0)}
+function setRange(v){const max=+$('r_sl').max;S.range=Math.max(25,Math.min(max,Math.round(v)));save();solveNow();renderCard()}
+function bind(){
+  document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.t)return showTab(b.dataset.t);
+    if(b.dataset.r){S.rid=b.dataset.r;save();return renderAll()}
+    if(b.dataset.ld){R().load=+b.dataset.ld;save();return renderAll()}
+    if(b.dataset.dsdel!=null){if(b.dataset.armed){R().dope.splice(+b.dataset.dsdel,1);save();renderAll()}else{b.dataset.armed=1;b.textContent='Tap again to delete'}return}
+    const id=b.id;
+    if(id==='wxBtn')return liveWx();
+    if(id==='cmpBtn')return compass();
+    if(id==='sunBtn'){setSun(!S.sun);save();return solveNow()}
+    if(id==='r_minus')setRange(S.range-25);
+    else if(id==='r_plus')setRange(S.range+25);
+    else if(id==='spSave'){const n=$('sp_name').value.trim();if(!n){$('sp_name').focus();return}const sp={name:n,alt:S.env.alt,lat:S.env.lat,az:S.env.az};const i=S.spots.findIndex(x=>x.name===n);if(i>=0)S.spots[i]=sp;else S.spots.push(sp);S.spot=String(i>=0?i:S.spots.length-1);$('sp_name').value='';save();fillSpots();b.textContent='Saved';setTimeout(()=>b.textContent='Save spot',1500)}
+    else if(id==='spDel'){if(S.spot===''||S.spot==null)return;if(b.dataset.armed){S.spots.splice(+S.spot,1);S.spot='';delete b.dataset.armed;b.textContent='Delete spot';save();fillSpots()}else{b.dataset.armed=1;b.textContent='Tap again to delete'}}
+    else if(id==='stdDay'){Object.assign(S.env,{temp:15,press:1013,ptype:'stn',alt:0,rh:50});save();fillEnv();solveNow();renderCard()}
+    else if(id==='ldCopy'){const r=R(),n=clone(L());n.name+=' (copy)';r.loads.push(n);r.load=r.loads.length-1;save();renderAll()}
+    else if(id==='ldDel'){const r=R();if(r.loads.length<2)return;if(b.dataset.armed){r.loads.splice(r.load,1);r.load=0;delete b.dataset.armed;b.textContent='Delete load';save();renderAll()}else{b.dataset.armed=1;b.textContent='Tap again to delete'}}
+    else if(id==='dsAdd'){const r=R();r.dope.push({name:'New session',zero:r.zero,zu:'yd',ru:'yd',unit:r.units,txt:''});save();renderDope()}
+    else if(id==='rReset'){if(b.dataset.armed){const d=DEF.find(x=>x.id===S.rid);if(d){const i=S.rifles.findIndex(x=>x.id===S.rid);S.rifles[i]=clone(d)}delete b.dataset.armed;b.textContent='Reset this rifle to my notes';save();renderAll()}else{b.dataset.armed=1;b.textContent='Tap again to reset'}}
+    else if(id==='jCopy'){const t=JSON.stringify(S.rifles);navigator.clipboard?.writeText(t).then(()=>b.textContent='Copied',()=>{$('json').value=t;b.textContent='Select the text above'})}
+    else if(id==='jImp'){try{const a=JSON.parse($('json').value);if(!Array.isArray(a)||!a.every(x=>x.id&&x.loads))throw 0;S.rifles=a;S.rid=a[0].id;save();renderAll();b.textContent='Loaded'}catch{b.textContent='Could not read that'}}
+    else if(id==='copyCard'){const {rows,pts}=cardRows(),r=R(),u=r.units,useC=(R().corr||'blend')!=='math'&&pts.length;
+      const t=[`${r.name} ${L().name} ${L().mv} fps  ${S.env.temp}C ${S.env.press}hPa`,...rows.map(x=>`${Math.round(x.r/RU())}\t${fmt(toU(x.el+(useC?x.corr:0),u),u)}\t${fmt(Math.abs(toU(x.wd,u)),u)}${toU(x.wd,u)>0?'L':'R'}`)].join('\n');
+      navigator.clipboard?.writeText(t).then(()=>b.textContent='Copied',()=>b.textContent='Copy not allowed here')}
+  });
+  document.addEventListener('input',e=>{const t=e.target;
+    if(t.id==='r_sl')return setRange(+t.value);
+    if(t.id==='r_in'){if(+t.value>=25){S.range=Math.min(+$('r_sl').max,+t.value);$('r_sl').value=S.range;save();later(()=>{const v=$('r_in').value;solveNow();$('r_in').value=v;renderCard()})}return}
+    if(t.id==='sp_name')return;
+    if(t.id==='sp_sel'){S.spot=t.value;const sp=S.spots[+t.value];if(t.value!==''&&sp){Object.assign(S.env,{alt:sp.alt,lat:sp.lat,az:sp.az});clockFromDir();fillEnv()}save();solveNow();return renderCard()}
+    if(t.id.startsWith('e_')){const k=t.id.slice(2);
+      if(k==='ru'){const f=t.value==='yd'?1/YD:YD;if(t.value!==S.ru){S.range=Math.round(S.range*(S.ru==='yd'?YD:1/YD));S.card.max=Math.round(S.card.max*(S.ru==='yd'?YD:1/YD)/50)*50;S.ru=t.value;fillEnv()}save();solveNow();return renderCard()}
+      S.env[k]=k==='cor'?t.checked:k==='ptype'?t.value:+t.value;if(k==='az'&&S.wxDir!=null){clockFromDir();$('e_clock').value=S.env.clock}if(k==='clock')S.wxDir=null;sgNote();return recalc()}
+    if(t.id==='c_mode'){R().corr=t.value;save();solveNow();renderCard();return renderDope()}
+    if(t.id.startsWith('c_')){S.card[t.id.slice(2)]=t.value;return recalc()}
+    if(t.dataset.ldK){const k=t.dataset.ldK;L()[k]=(k==='name'||k==='type')?t.value:+t.value;zc.clear();sgNote();if(k==='name')renderLoad();return recalc()}
+    if(t.dataset.rfK){const k=t.dataset.rfK,r=R();r[k]=(k==='name'||k==='scope'||k==='units')?t.value:+t.value;zc.clear();if(k==='name')renderRifles();sgNote();return recalc()}
+    if(t.dataset.ds!=null){const s=R().dope[+t.dataset.ds],k=t.dataset.k;s[k]=k==='zero'?+t.value:t.value;return recalc()}
+  });
+  // render the load and dope forms again when leaving a field, so corrections tables update
+  document.addEventListener('change',e=>{const d=e.target.dataset;if(d.ldK||d.rfK||d.ds!=null)renderDope()});
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
