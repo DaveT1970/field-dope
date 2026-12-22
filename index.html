@@ -53,7 +53,7 @@ input[type=range]{width:100%;accent-color:var(--cy);height:36px;margin:6px 0 0}
 .o{background:rgba(4,10,18,.7);border:1px solid var(--line);border-radius:4px;padding:10px 12px}
 body.sun .o{background:var(--panel2)}
 .o .l{font:600 12px var(--disp);letter-spacing:.12em;color:var(--mute);text-transform:uppercase}
-.o .big{font-size:clamp(32px,10.5vw,48px);white-space:nowrap;line-height:1.05;color:var(--cy);text-shadow:var(--glow)}
+.o .big{font-size:clamp(28px,9vw,48px);white-space:nowrap;line-height:1.05;color:var(--cy);text-shadow:var(--glow)}
 .o .big small{font-size:18px;color:var(--mute);text-shadow:none}
 .o .c{font-size:15px;color:var(--ink)}
 .o.el .big{color:var(--hot);text-shadow:0 0 14px rgba(255,106,61,.5)}
@@ -128,7 +128,7 @@ nav button.on{color:#46e6ff;border-color:#1b3a52;background:#0a1420;text-shadow:
     <div class="logbtns"><button class="btn acc" data-shot="hit">Hit</button><button class="btn" data-shot="high">Miss high</button><button class="btn" data-shot="low">Miss low</button><button class="btn" data-shot="left">Miss left</button><button class="btn" data-shot="right">Miss right</button></div>
     <p id="lgMsg" class="note" aria-live="polite"></p>
     <div class="warn" id="warn"></div>
-    <div class="ret"><svg id="ret" viewBox="-75 -75 150 150" aria-label="Reticle hold"></svg><p id="retTxt"></p></div>
+    <div class="ret"><svg id="ret" viewBox="-75 -75 150 150" aria-label="Reticle hold"></svg><div><p id="retTxt"></p><label id="r_magBox" hidden style="margin-top:8px;color:#7f9bb0">Scope set to (x)<input id="r_mag" type="number" inputmode="decimal" step="1"></label></div></div>
   </div>
   <div class="card">
     <h2>Weather and wind</h2>
@@ -278,14 +278,14 @@ const cdv=(t,m)=>{if(m<=t[0][0])return t[0][1];for(let i=1;i<t.length;i++)if(m<=
 
 // ---------- Dave's data (from the project notes, Nov 2026) ----------
 const DEF=[
- {id:'300prc',corr:'blend',name:'300 PRC',rifle:'Ruger Precision Rifle, 26 in',scope:'Meopta Optika6 5-30x56 FFP',units:'mil',click:0.1,sh:55,zero:100,twist:9,load:0,
+ {id:'300prc',corr:'blend',name:'300 PRC',rifle:'Ruger Precision Rifle, 26 in',scope:'Meopta Optika6 5-30x56 FFP',ret:'mil',ffp:true,retMag:0,units:'mil',click:0.1,sh:55,zero:100,twist:9,load:0,
   loads:[
    {name:'Factory 225 gr',w:225,bc:0.391,type:'G7',mv:2700,len:1.56,dia:0.308,sd:12},
    {name:'230 gr A-Tip (planned)',w:230,bc:0.402,type:'G7',mv:2650,len:1.62,dia:0.308,sd:0}],
   dope:[
    {name:'Session 1, 200 m zero',zero:200,zu:'m',ru:'m',unit:'mil',txt:'300 1.3\n400 2.3\n500 3.3\n600 4.3\n700 5.1\n800 6.1\n900 7.3'},
    {name:'Session 2 (20 Nov), 100 yd zero',zero:100,zu:'yd',ru:'yd',unit:'mil',ld:'Factory 225 gr',txt:'1080 10.5 x\n1300 12.4\n1760 19.5 x'}]},
- {id:'308',corr:'offset',name:'.308',rifle:'Tikka, Krieger 24 in 1:10',scope:'IOR',units:'moa',click:0.25,sh:50,zero:100,twist:10,load:0,
+ {id:'308',corr:'offset',name:'.308',rifle:'Tikka, Krieger 24 in 1:10',scope:'IOR Tactical 9-36x56 (MP8)',ret:'mil',ffp:false,retMag:12,mag:12,units:'moa',click:0.25,sh:50,zero:100,twist:10,load:0,
   loads:[
    {name:'178 ELD-M',w:178,bc:0.275,type:'G7',mv:2720,len:1.35,dia:0.308,sd:6.2},
    {name:'178 ELD-X',w:178,bc:0.276,type:'G7',mv:2734,len:1.37,dia:0.308,sd:7.4},
@@ -294,7 +294,7 @@ const DEF=[
    {name:'20 Nov, 178 ELD-M, 100 yd zero',zero:100,zu:'yd',ru:'yd',unit:'moa',ld:'178 ELD-M',txt:'740 17.0\n965 28.9\n1080 35.0'},
    {name:'20 Nov, 176 A-Tip, 100 yd zero',zero:100,zu:'yd',ru:'yd',unit:'moa',ld:'176 A-Tip',txt:'1200 39.0\n1300 45.5'},
    {name:'Earlier session 2, 100 yd zero',zero:100,zu:'yd',ru:'yd',unit:'moa',ld:'178 ELD-M',txt:'640 8.3 x\n860 20.3 x\n1080 29.0 x'}]},
- {id:'223',corr:'blend',name:'.223',rifle:'Tikka, Krieger 24 in 1:9',scope:'Meopta hunting',units:'moa',click:0.25,sh:45,zero:100,twist:9,load:0,
+ {id:'223',corr:'blend',name:'.223',rifle:'Tikka, Krieger 24 in 1:9',scope:'Meopta hunting',ret:'',ffp:false,retMag:0,units:'moa',click:0.25,sh:45,zero:100,twist:9,load:0,
   loads:[{name:'75 ELD-M',w:75,bc:0.237,type:'G7',mv:2814,len:1.04,dia:0.224,sd:12}],
   dope:[]}
 ];
@@ -310,6 +310,7 @@ const start=d=>{
   S.card={step:100,max:1760,wind:'now',mode:'corr',...S.card};S.spots=S.spots||[];S.targets=S.targets||clone(TGT0);S.log=S.log||[];
   if((S.dv|0)<2){for(const r of S.rifles){const d=DEF.find(x=>x.id===r.id);if(!d)continue;r.corr=d.corr;if(r.id!=='223')r.dope=clone(d.dope)}S.dv=2}
   if((S.dv|0)<3){for(const r of S.rifles)if(r.id==='300prc'&&+r.twist===8.5)r.twist=9;S.dv=3}
+  if((S.dv|0)<4){for(const r of S.rifles){const d=DEF.find(x=>x.id===r.id);if(!d)continue;if(r.id==='308'&&r.scope==='IOR')r.scope=d.scope;for(const k of['ret','ffp','retMag','mag'])if(r[k]===undefined&&d[k]!==undefined)r[k]=d[k]}S.dv=4}
   window.claude?.hot?.snapshot?.(()=>S);
   boot();
 };
@@ -473,7 +474,9 @@ function solveNow(){
   if(s&&s<1.3)wn.push(`Stability ${s.toFixed(2)} is marginal (1.5+ wanted). Expect BC loss in cold dense air.`);
   if(!useC&&(R().corr||'blend')!=='math')wn.push('No recorded dope for this rifle yet, so this is the math.');
   $('warn').textContent=wn.join(' ');
-  drawRet(u,toU(x.wd,u),ev);
+  const rt=retInfo(r),rk=rt.k;drawRet(rt.u,toU(x.wd,rt.u)*rk,toU(el,rt.u)*rk,rt);
+  $('r_magBox').hidden=!rt.sfp;if(rt.sfp)$('r_mag').value=r.mag||rt.true;
+  if(rt.differs&&w.v>=0.05)$('o_wc').textContent=`Dial ${w.clicks} clicks ${w.side==='L'?'left':'right'}, or hold ${w.side} ${(Math.abs(toU(x.wd,rt.u))*rk).toFixed(1)} ${rt.ul} on the reticle${rt.sfp?` at ${r.mag||rt.true}x`:''}`;
   renderHit(m);
 }
 function pctTxt(p){return p>=0.995?'99%+':p<0.005?'under 1%':`${Math.round(p*100)}%`}
@@ -531,7 +534,9 @@ function renderTargets(full=true){const r=R(),u=r.units,ul=u==='moa'?'MOA':'mil'
     return `<tr><td>${esc(t.n)}<br><span class="note" style="margin:0">${esc(t.mm)} mm ${esc(t.shape)}${+t.ang?`, ${esc(t.ang)}°`:''}</span></td><td><button class="btn" data-tgo="${i}" style="min-height:36px;padding:0 8px">${esc(t.r)}</button></td><td class="k">${fmt(el,u)}<br><span class="note" style="margin:0">${Math.round(el/r.click)} cl</span></td><td>${w>0?'L':'R'} ${fmt(Math.abs(w),u)}</td><td>${h?pctTxt(h.p):'–'}</td></tr>`}).join('');
   $('tgtTbl').innerHTML=`<thead><tr><th>Target</th><th>${S.ru}</th><th>Dial</th><th>Wind</th><th>Hit</th></tr></thead><tbody>${rows}</tbody>`;
   if(full)$('tgtEdit').innerHTML=S.targets.map((t,i)=>`<div class="grid" style="border-top:1px solid var(--line);padding-top:8px;margin-top:8px"><label>Name<input id="tg_${i}_n" data-tg="${i}" data-k="n" type="text" value="${esc(t.n)}"></label><label>Range ${S.ru}<input id="tg_${i}_r" data-tg="${i}" data-k="r" type="number" inputmode="numeric" value="${esc(t.r)}"></label><label>Shape<select id="tg_${i}_shape" data-tg="${i}" data-k="shape">${['round','square','deer'].map(z=>`<option${t.shape===z?' selected':''}>${z}</option>`).join('')}</select></label><label>Size mm<input id="tg_${i}_mm" data-tg="${i}" data-k="mm" type="number" inputmode="numeric" value="${esc(t.mm)}"></label><label>Angle °<input id="tg_${i}_ang" data-tg="${i}" data-k="ang" type="number" inputmode="decimal" value="${esc(t.ang)}"></label><label>Bearing °<input id="tg_${i}_az" data-tg="${i}" data-k="az" type="number" inputmode="decimal" placeholder="same" value="${esc(t.az)}"></label><div class="btns" style="grid-column:1/-1;margin:0"><button class="btn" data-tgdel="${i}">Delete</button></div></div>`).join('')}
-function drawRet(u,wd,ev){
+// Reticle units and second-focal-plane scaling: on an SFP scope the marks are only true at retMag, and read larger as you zoom in
+function retInfo(r){const u=r.ret||r.units,sfp=!r.ffp&&+r.retMag>0,tr=+r.retMag||0,k=sfp?(+r.mag||tr)/tr:1;return{u,ul:u==='moa'?'MOA':'mil',sfp,true:tr,k,differs:u!==r.units||sfp}}
+function drawRet(u,wd,ev,rt={}){
   const span=u==='moa'?16:5,k=70/span,step=u==='moa'?2:1,ul=u==='moa'?'MOA':'mil';let g='';
   const sun=document.body.classList.contains('sun'),lc=sun?'#03121e':'#46e6ff';g+=`<circle r="72" fill="${sun?'#ffffff':'#020910'}" stroke="${lc}" stroke-width="1.5"/><circle r="72" fill="none" stroke="${lc}" stroke-opacity=".25" stroke-width="6"/>`;
   g+=`<line x1="-72" y1="0" x2="72" y2="0" stroke="${lc}" stroke-width="1"/><line x1="0" y1="-72" x2="0" y2="72" stroke="${lc}" stroke-width="1"/>`;
@@ -540,7 +545,7 @@ function drawRet(u,wd,ev){
   if(Math.abs(hx)<70)g+=`<circle cx="${hx}" cy="0" r="5" fill="#ff6a3d" stroke="${sun?'#000':'#fff'}" stroke-width="1.5"/>`;
   const hy=-ev*k;if(Math.abs(hy)<70&&Math.abs(hx)<70&&Math.abs(ev)>0.05)g+=`<circle cx="${hx}" cy="${hy}" r="6" fill="none" stroke="#ff6a3d" stroke-width="2" stroke-dasharray="3 2"/>`;
   $('ret').innerHTML=g;
-  $('retTxt').innerHTML=`Solid dot: where to hold with the elevation dialled. Dashed ring: the hold if you don't dial${Math.abs(hy)>=70?' (off this reticle at this range)':''}. Marks every ${step} ${ul}${R().id==='300prc'?' on the FFP reticle':''}.`;
+  $('retTxt').innerHTML=`Solid dot: where to hold with the elevation dialled. Dashed ring: the hold if you don't dial${Math.abs(hy)>=70?' (off this reticle at this range)':''}. Marks every ${step} ${ul}${rt.sfp?`. This reticle is second focal plane: the marks are true at ${rt.true}x, and the holds shown are worked out for ${R().mag||rt.true}x`:R().ffp?' on the first focal plane reticle, true at any magnification':''}.${R().ret==='mil'&&R().units==='moa'?' Reticle in mil, turrets in MOA, so don\'t mix the two.':''}`;
 }
 function cardRows(){
   const step=+S.card.step,max=+S.card.max,ms=[];for(let v=step;v<max-1e-6;v+=step)ms.push(v*RU());ms.push(max*RU());
@@ -568,10 +573,10 @@ function renderLoad(){
 function sgNote(){const r=R(),ld=L(),E=envSI(S.env),s=sg(ld,r.twist,E),sc=sg(ld,r.twist,{...E,...air(-5,1030,80)});
   $('sgNote').textContent=s?`Miller stability ${s.toFixed(2)} today, ${sc.toFixed(2)} on a −5°C high-pressure day (1.5 or more is fully stable). Bullet lengths are estimates, so measure yours and put them in.`:'Add bullet length, diameter and twist to see stability.'}
 function renderRifleForm(){const r=R();
-  const f=[['name','Short name','text'],['scope','Scope','text'],['units','Turret units','u'],['click','Click value'],['sh','Sight height mm'],['zero','Zero yd'],['twist','Twist in per turn'],['group','Group size MOA (5 shots)']];
-  $('rifleForm').innerHTML=f.map(([k,lab,t])=>t==='u'?`<label>${lab}<select id="rf_${k}" data-rf-k="${k}"><option value="mil"${r.units==='mil'?' selected':''}>mil</option><option value="moa"${r.units==='moa'?' selected':''}>MOA</option></select></label>`
+  const f=[['name','Short name','text'],['scope','Scope','text'],['units','Turret units','u'],['click','Click value'],['ret','Reticle units','r'],['ffp','Focal plane','f'],['retMag','Reticle true at (x), second focal plane'],['sh','Sight height mm'],['zero','Zero yd'],['twist','Twist in per turn'],['group','Group size MOA (5 shots)']];
+  $('rifleForm').innerHTML=f.map(([k,lab,t])=>t==='r'?`<label>${lab}<select id="rf_ret" data-rf-k="ret">${[['mil','mil'],['moa','MOA'],['','No hold marks']].map(([v,l])=>`<option value="${v}"${(r.ret??r.units)===v?' selected':''}>${l}</option>`).join('')}</select></label>`:t==='f'?`<label>${lab}<select id="rf_ffp" data-rf-k="ffp"><option value="1"${r.ffp?' selected':''}>First (FFP)</option><option value="0"${!r.ffp?' selected':''}>Second (SFP)</option></select></label>`:t==='u'?`<label>${lab}<select id="rf_${k}" data-rf-k="${k}"><option value="mil"${r.units==='mil'?' selected':''}>mil</option><option value="moa"${r.units==='moa'?' selected':''}>MOA</option></select></label>`
     :`<label>${lab}<input id="rf_${k}" data-rf-k="${k}" ${t==='text'?'type="text"':'type="number" inputmode="decimal" step="any"'} value="${esc(r[k]??'')}"></label>`).join('')+
-    `<p class="note" style="grid-column:1/-1">Sight heights and group sizes are estimates until you measure them (sight height is centre of scope to centre of bore). Group size feeds the hit chance.</p>`}
+    `<p class="note" style="grid-column:1/-1">${r.id==='308'?'Scope from your 2010 Border Barrels quote: MP8 mil reticle, second focal plane, true at 12x. Turret clicks assumed 1/4 MOA until you check the top turret. ':''}Sight heights and group sizes are estimates until you measure them (sight height is centre of scope to centre of bore). Group size feeds the hit chance.</p>`}
 function renderDope(){const r=R(),ld=L(),pts=corrections(r,ld),fo=fitOffset(pts),u=r.units,ul=u==='moa'?'MOA':'mil';
   $('dopeFit').textContent=pts.length?`With ${ld.name}: ${fo.n} point${fo.n>1?'s':''} in use. One constant offset of ${fo.c>0?'+':''}${fmt(toU(fo.c,u),u)} ${ul} fits them to ±${fmt(toU(fo.rms,u),u)}. Now using: ${({blend:'blend between my ranges',offset:'one constant offset',math:'math only'})[r.corr||'blend']} (change it on the Card tab).`:`No recorded dope for ${ld.name} yet.`;
   $('dopeSessions').innerHTML=r.dope.map((s,i)=>{const rows=s._rows||[],ul=s.unit==='moa'?'MOA':'mil';
@@ -647,9 +652,10 @@ function bind(){
     if(t.id==='c_mode'){R().corr=t.value;save();solveNow();renderCard();return renderDope()}
     if(t.id.startsWith('c_')){S.card[t.id.slice(2)]=t.value;return recalc()}
     if(t.dataset.ldK){const k=t.dataset.ldK;L()[k]=(k==='name'||k==='type'||k==='ptTxt')?t.value:+t.value;zc.clear();sgNote();if(k==='name')renderLoad();return recalc()}
-    if(t.dataset.rfK){const k=t.dataset.rfK,r=R();r[k]=(k==='name'||k==='scope'||k==='units')?t.value:+t.value;zc.clear();if(k==='name')renderRifles();sgNote();return recalc()}
+    if(t.dataset.rfK){const k=t.dataset.rfK,r=R();r[k]=(k==='name'||k==='scope'||k==='units'||k==='ret')?t.value:k==='ffp'?t.value==='1':+t.value;zc.clear();if(k==='name')renderRifles();sgNote();return recalc()}
     if(t.id.startsWith('tt_'))return renderTrack();
     if(t.id==='lg_dial')return;
+    if(t.id==='r_mag'){if(+t.value>0){R().mag=+t.value;save();later(()=>{solveNow()})}return}
     if(t.dataset.tg!=null){const tg=S.targets[+t.dataset.tg],k=t.dataset.k;tg[k]=(k==='n'||k==='shape'||k==='az')?t.value:+t.value;save();later(()=>renderTargets(false));return}
     if(t.dataset.ds!=null){const s=R().dope[+t.dataset.ds],k=t.dataset.k;s[k]=k==='zero'?+t.value:t.value;return recalc()}
   });
