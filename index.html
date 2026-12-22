@@ -278,7 +278,7 @@ const cdv=(t,m)=>{if(m<=t[0][0])return t[0][1];for(let i=1;i<t.length;i++)if(m<=
 
 // ---------- Dave's data (from the project notes, Nov 2026) ----------
 const DEF=[
- {id:'300prc',corr:'blend',name:'300 PRC',rifle:'Ruger Precision Rifle, 26 in',scope:'Meopta Optika6 5-30x56 FFP',units:'mil',click:0.1,sh:55,zero:100,twist:8.5,load:0,
+ {id:'300prc',corr:'blend',name:'300 PRC',rifle:'Ruger Precision Rifle, 26 in',scope:'Meopta Optika6 5-30x56 FFP',units:'mil',click:0.1,sh:55,zero:100,twist:9,load:0,
   loads:[
    {name:'Factory 225 gr',w:225,bc:0.391,type:'G7',mv:2700,len:1.56,dia:0.308,sd:12},
    {name:'230 gr A-Tip (planned)',w:230,bc:0.402,type:'G7',mv:2650,len:1.62,dia:0.308,sd:0}],
@@ -309,6 +309,7 @@ const start=d=>{
   S.rid=S.rid||'300prc';S.range=S.range||1000;S.ru=S.ru||'yd';S.tab=S.tab||'solve';
   S.card={step:100,max:1760,wind:'now',mode:'corr',...S.card};S.spots=S.spots||[];S.targets=S.targets||clone(TGT0);S.log=S.log||[];
   if((S.dv|0)<2){for(const r of S.rifles){const d=DEF.find(x=>x.id===r.id);if(!d)continue;r.corr=d.corr;if(r.id!=='223')r.dope=clone(d.dope)}S.dv=2}
+  if((S.dv|0)<3){for(const r of S.rifles)if(r.id==='300prc'&&+r.twist===8.5)r.twist=9;S.dv=3}
   window.claude?.hot?.snapshot?.(()=>S);
   boot();
 };
