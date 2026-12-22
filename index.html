@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Field dope</title>
-<meta name="claude:search" content="A ballistics calculator for long range rifle shooting, made for phones. Pick a rifle and load, enter range, weather and wind, and read elevation and windage in mil or MOA with turret clicks, plus a printable-style dope card. Cards come from a point-mass G1/G7 solver and can be corrected to the shooter's own recorded field dope. Saved shooting spots, phone location and live weather fill in altitude, latitude, pressure, temperature and wind. Dark sci-fi HUD look with a high-contrast sun mode. Similar to a Kestrel or Applied Ballistics solver.">
+<meta name="claude:search" content="A ballistics calculator for long range rifle shooting, made for phones. Pick a rifle and load, enter range, weather and wind, and read elevation and windage in mil or MOA with turret clicks, plus a printable-style dope card. Cards come from a point-mass G1/G7 solver and can be corrected to the shooter's own recorded field dope. Includes powder temperature, truing, aerodynamic jump, two winds, a target card with hit chance. Saved shooting spots, phone location and live weather fill in altitude, latitude, pressure, temperature and wind. Dark sci-fi HUD look with a high-contrast sun mode. Similar to a Kestrel or Applied Ballistics solver.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -17,6 +17,7 @@
 :root{color-scheme:dark;--bg:#04080e;--panel:#0a1420;--panel2:#0e1c2c;--ink:#e6f6ff;--mute:#7f9bb0;--line:#1b3a52;--cy:#46e6ff;--cy2:#1aa9d6;--hot:#ff6a3d;--ok:#7dffb2;--warn:#ffb347;--glow:0 0 12px rgba(70,230,255,.45);--mono:"Share Tech Mono",ui-monospace,Menlo,monospace;--disp:Orbitron,"Rajdhani",sans-serif}
 body.sun{--bg:#f4f7fa;--panel:#ffffff;--panel2:#e9f0f5;--ink:#03121e;--mute:#3c5568;--line:#9fb4c4;--cy:#0069a8;--cy2:#004f80;--hot:#c2360c;--glow:none}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:17px/1.45 Rajdhani,system-ui,sans-serif;font-weight:500;overflow-x:clip;padding-bottom:calc(80px + env(safe-area-inset-bottom,0px));
  background-image:linear-gradient(rgba(70,230,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(70,230,255,.05) 1px,transparent 1px);background-size:28px 28px}
@@ -146,11 +147,45 @@ nav button.on{color:#46e6ff;border-color:#1b3a52;background:#0a1420;text-shadow:
       <label>Latitude °<input id="e_lat" type="number" inputmode="decimal" step="0.5"></label>
       <label>Shooting bearing °<input id="e_az" type="number" inputmode="decimal" step="5"></label>
     </div>
+    <div class="btns"><label class="chk"><input type="checkbox" id="e_w2on"> Different wind further out</label></div>
+    <div class="grid" id="w2box" style="margin-top:8px">
+      <label>Far wind starts at<input id="e_split" type="number" inputmode="numeric" step="50"></label>
+      <label>Far wind mph<input id="e_wind2" type="number" inputmode="decimal" step="1"></label>
+      <label style="grid-column:1/-1">Far wind from (o'clock)<select id="e_clock2"></select></label>
+    </div>
+    <div class="btns"><label class="chk"><input type="checkbox" id="e_ptSame"> Powder same temperature as air</label></div>
+    <div class="grid" id="ptbox" style="margin-top:8px"><label>Powder temperature °C<input id="e_ptemp" type="number" inputmode="decimal" step="1"></label></div>
     <div class="btns">
-      <label class="chk"><input type="checkbox" id="e_cor"> Coriolis and spin drift</label>
+      <label class="chk"><input type="checkbox" id="e_cor"> Coriolis, spin drift and aero jump</label>
     </div>
     <div class="btns"><button class="btn" id="stdDay">Standard day</button>
       <label style="flex:1;min-width:140px">Range unit<select id="e_ru"><option value="yd">Yards</option><option value="m">Metres</option></select></label></div>
+  </div>
+  <div class="card">
+    <h2>Hit chance</h2>
+    <p class="sub">How likely the first shot hits, from your group size, velocity spread, how far off your wind call might be, and range error.</p>
+    <div class="grid">
+      <label>Plate<select id="e_shape"><option value="round">Round</option><option value="square">Square</option><option value="deer">Deer (body)</option></select></label>
+      <label>Plate size mm<input id="e_plate" type="number" inputmode="numeric" step="25"></label>
+      <label>Wind call error ± mph<input id="e_wErr" type="number" inputmode="decimal" step="0.5"></label>
+      <label>Range error ±<input id="e_rErr" type="number" inputmode="decimal" step="1"></label>
+    </div>
+    <div id="hitOut" style="margin-top:10px"></div>
+  </div>
+</section>
+
+<section class="tab" id="tab-tgt" hidden>
+  <div class="card">
+    <h2>Target card</h2>
+    <p class="sub" id="tgtSub"></p>
+    <div class="scroll"><table id="tgtTbl"></table></div>
+    <p class="note">Tap a target's range to send it to Solve. Bearing is optional: fill it in when targets sit in different directions and live wind is on.</p>
+    <div class="btns"><button class="btn" id="tgCopy">Copy card as text</button></div>
+  </div>
+  <div class="card">
+    <h2>Edit targets</h2>
+    <div id="tgtEdit"></div>
+    <div class="btns"><button class="btn" id="tgAdd">Add target</button></div>
   </div>
 </section>
 
@@ -186,6 +221,8 @@ nav button.on{color:#46e6ff;border-color:#1b3a52;background:#0a1420;text-shadow:
     <h2>My recorded dope</h2>
     <p class="sub">One line per shot: range then what you dialled. Add an x to leave a line out of the correction. Corrections are worked out against the load selected above.</p>
     <p class="note" id="dopeFit" style="color:var(--ink)"></p>
+    <div class="btns"><button class="btn acc" id="trBtn">True this load to my dope</button></div>
+    <div id="trOut"></div>
     <div id="dopeSessions"></div>
     <div class="btns"><button class="btn" id="dsAdd">Add a session</button></div>
   </div>
@@ -197,7 +234,7 @@ nav button.on{color:#46e6ff;border-color:#1b3a52;background:#0a1420;text-shadow:
   </div>
 </section>
 </main>
-<nav><button data-t="solve" class="on">Solve</button><button data-t="card">Card</button><button data-t="rifle">Rifle</button></nav>
+<nav><button data-t="solve" class="on">Solve</button><button data-t="tgt">Targets</button><button data-t="card">Card</button><button data-t="rifle">Rifle</button></nav>
 
 <script>
 {
@@ -229,7 +266,8 @@ const DEF=[
   loads:[{name:'75 ELD-M',w:75,bc:0.237,type:'G7',mv:2814,len:1.04,dia:0.224,sd:12}],
   dope:[]}
 ];
-const ENV0={temp:15,press:1013,ptype:'stn',alt:0,rh:50,angle:0,wind:10,clock:9,lat:54,az:0,cor:true};
+const ENV0={temp:15,press:1013,ptype:'stn',alt:0,rh:50,angle:0,wind:10,clock:9,lat:54,az:0,cor:true,w2on:false,split:600,wind2:10,clock2:9,ptSame:true,ptemp:15,shape:'round',plate:450,wErr:2,rErr:2};
+const TGT0=[{n:'Round',r:300,shape:'round',mm:300,ang:0,az:''},{n:'Square',r:600,shape:'square',mm:450,ang:0,az:''},{n:'Deer',r:600,shape:'deer',mm:1000,ang:0,az:''},{n:'Square',r:1000,shape:'square',mm:600,ang:0,az:''},{n:'Round',r:1300,shape:'round',mm:750,ang:0,az:''},{n:'Mile round',r:1760,shape:'round',mm:1000,ang:0,az:''}];
 const clone=o=>JSON.parse(JSON.stringify(o));
 let S;
 const start=d=>{
@@ -237,7 +275,7 @@ const start=d=>{
   S=(d&&Object.keys(d).length)?d:saved||{};
   S.rifles=S.rifles||clone(DEF);S.env={...ENV0,...S.env};
   S.rid=S.rid||'300prc';S.range=S.range||1000;S.ru=S.ru||'yd';S.tab=S.tab||'solve';
-  S.card={step:100,max:1760,wind:'now',mode:'corr',...S.card};S.spots=S.spots||[];
+  S.card={step:100,max:1760,wind:'now',mode:'corr',...S.card};S.spots=S.spots||[];S.targets=S.targets||clone(TGT0);
   if((S.dv|0)<2){for(const r of S.rifles){const d=DEF.find(x=>x.id===r.id);if(!d)continue;r.corr=d.corr;if(r.id!=='223')r.dope=clone(d.dope)}S.dv=2}
   window.claude?.hot?.snapshot?.(()=>S);
   boot();
@@ -260,6 +298,7 @@ function envSI(e,withWind=true,windOverride){
   const O=7.292115e-5*2, ph=e.lat*Math.PI/180, A=e.az*Math.PI/180;
   return {...a,stn:p,ang:(+e.angle||0)*Math.PI/180,
     wind:withWind?[-ws*Math.cos(th),0,-ws*Math.sin(th)]:[0,0,0],
+    wind2:withWind&&e.w2on&&windOverride==null?(w2=>[-w2*Math.cos((+e.clock2%12)*Math.PI/6),0,-w2*Math.sin((+e.clock2%12)*Math.PI/6)])(+e.wind2*0.44704):null,split:e.w2on&&windOverride==null&&+e.splitM>0?+e.splitM:1e9,
     om:e.cor?[O*Math.cos(ph)*Math.cos(A),O*Math.sin(ph),-O*Math.cos(ph)*Math.sin(A)]:[0,0,0],cor:!!e.cor}
 }
 const CALM={...STD,ang:0,wind:[0,0,0],om:[0,0,0],cor:false};
@@ -270,12 +309,12 @@ function sg(ld,twist,E){if(!twist||!ld.len||!ld.dia)return 0;const t=twist/ld.di
 // Point-mass flight along the line of sight. x downrange, y up (perpendicular to LOS), z right.
 function fly(ld,sh,E,th,ranges,spinSg=0){
   const tab=ld.type==='G1'?G1:G7,k=Math.PI/(8*ld.bc*703.0696),g=9.80665,mv=ld.mv*FPS;
-  const ga=[-g*Math.sin(E.ang),-g*Math.cos(E.ang),0],W=E.wind,O=E.om;
-  const acc=v=>{const rx=v[0]-W[0],ry=v[1]-W[1],rz=v[2]-W[2],vr=Math.hypot(rx,ry,rz),f=E.rho*cdv(tab,vr/E.sos)*vr*k;
+  const ga=[-g*Math.sin(E.ang),-g*Math.cos(E.ang),0],W1=E.wind,W2=E.wind2||E.wind,sp=E.split||1e9,O=E.om;
+  const acc=(v,x)=>{const W=x<sp?W1:W2,rx=v[0]-W[0],ry=v[1]-W[1],rz=v[2]-W[2],vr=Math.hypot(rx,ry,rz),f=E.rho*cdv(tab,vr/E.sos)*vr*k;
     return[-f*rx+ga[0]-(O[1]*v[2]-O[2]*v[1]),-f*ry+ga[1]-(O[2]*v[0]-O[0]*v[2]),-f*rz-(O[0]*v[1]-O[1]*v[0])]};
   let p=[0,0,0],v=[mv*Math.cos(th),mv*Math.sin(th),0],t=0,i=0;const dt=.0008,out=[],max=ranges[ranges.length-1];
   while(i<ranges.length&&t<9){
-    const a1=acc(v),vm=[v[0]+a1[0]*dt/2,v[1]+a1[1]*dt/2,v[2]+a1[2]*dt/2],a2=acc(vm);
+    const a1=acc(v,p[0]),vm=[v[0]+a1[0]*dt/2,v[1]+a1[1]*dt/2,v[2]+a1[2]*dt/2],a2=acc(vm,p[0]+v[0]*dt/2);
     const pn=[p[0]+vm[0]*dt,p[1]+vm[1]*dt,p[2]+vm[2]*dt],vn=[v[0]+a2[0]*dt,v[1]+a2[1]*dt,v[2]+a2[2]*dt];t+=dt;
     while(i<ranges.length&&pn[0]>=ranges[i]){const r=ranges[i],f=(r-p[0])/(pn[0]-p[0]),tt=t-dt+dt*f;
       const y=p[1]+(pn[1]-p[1])*f-sh,z=p[2]+(pn[2]-p[2])*f+(spinSg?1.25*(spinSg+1.2)*tt**1.83*.0254:0);
@@ -305,11 +344,35 @@ function corrections(r,ld){
 function fitOffset(pts){if(!pts.length)return{c:0,rms:0,n:0};const c=pts.reduce((a,p)=>a+p[1],0)/pts.length;return{c,rms:Math.sqrt(pts.reduce((a,p)=>a+(p[1]-c)**2,0)/pts.length),n:pts.length}}
 function corrAt(pts,m,zm,mode='blend'){if(!pts.length||mode==='math')return 0;if(mode==='offset'){const p0=pts.find(p=>p[0]>zm);if(!p0||m<=zm)return 0;return fitOffset(pts).c*Math.min(1,(m-zm)/(p0[0]-zm))}const P=[[zm,0],...pts.filter(p=>p[0]>zm)];
   if(m<=P[0][0])return 0;for(let i=1;i<P.length;i++)if(m<=P[i][0]){const[a,c]=P[i-1],[b,d]=P[i];return c+(d-c)*(m-a)/(b-a)}return P[P.length-1][1]}
-function solveRanges(ms,windOverride){
-  const r=R(),ld=L(),zm=r.zero*YD,th=rifleZero(r,ld,zm),E=envSI(S.env,true,windOverride),s=sg(ld,r.twist,E);
-  const rows=fly(ld,r.sh/1000,E,th,ms,E.cor?s:0),pts=corrections(r,ld);
-  const mode=r.corr||'blend';rows.forEach(x=>{x.corr=corrAt(pts,x.r,zm,mode)});
-  return {rows,E,sg:s,pts}}
+// Powder temperature: MV moves by ptSens fps per °C away from the temperature it was measured at
+const mvAt=(ld,e)=>ld.mv+(+ld.ptSens||0)*((e.ptSame!==false?+e.temp:+e.ptemp)-(+(ld.ptRef??15)))+(+e._dmv||0);
+// Aerodynamic jump (Litz): vertical shift from crosswind at the muzzle, MOA per mph; right twist, wind from the left lifts the shot
+function ajRad(ld,s,e){if(!e.aj||!s||!ld.len||!ld.dia)return 0;const fromLeft=(+e.wind)*-Math.sin((+e.clock%12)*Math.PI/6);return(0.01*s-0.0024*ld.len/ld.dia+0.032)*fromLeft*MOA}
+function solveRanges(ms,windOverride,envOver={}){
+  const env={...S.env,...envOver};if(windOverride!=null){env.wind=windOverride;env.clock=9;env.w2on=false}
+  env.splitM=(+env.split||0)*RU();env.aj=env.cor;
+  const r=R(),ld0=L(),ld={...ld0,mv:mvAt(ld0,env)},zm=r.zero*YD,th=rifleZero(r,ld0,zm),E=envSI(env,true,windOverride),s=sg(ld,r.twist,E);
+  const rows=fly(ld,r.sh/1000,E,th,ms,E.cor?s:0),pts=corrections(r,ld0),aj=ajRad(ld,s,env);
+  const mode=r.corr||'blend';rows.forEach(x=>{x.corr=corrAt(pts,x.r,zm,mode);x.aj=aj;x.el-=aj});
+  return {rows,E,sg:s,pts,mv:ld.mv,aj}}
+// Hit chance: vertical and horizontal spread from group, MV SD, range error and wind-call error, against the plate's shape
+const Phi=x=>{const t=1/(1+0.2316419*Math.abs(x)),d=0.3989423*Math.exp(-x*x/2),q=d*t*(0.3193815+t*(-0.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return x>0?1-q:q};
+function hitChance(m,shape,mm,envOver={}){
+  const r=R(),ld=L(),b=solveRanges([m-5,m,m+5],undefined,envOver).rows;if(b.length<3)return null;
+  const v=solveRanges([m],undefined,{...envOver,_dmv:10}).rows[0],w1=solveRanges([m],1,envOver).rows[0],w0=solveRanges([m],0,envOver).rows[0];
+  const dEdR=(b[2].el-b[0].el)/10,dEdV=(v.el-b[1].el)/10,dWdM=w1.wd-w0.wd,g=(+r.group||0.6)*MOA/3.08;
+  const parts=[['your group',g,g],['velocity spread',Math.abs(dEdV)*(+ld.sd||0),0],['range error',Math.abs(dEdR)*(+S.env.rErr||0)*RU(),0],['wind call',0,Math.abs(dWdM)*(+S.env.wErr||0)]];
+  const sv=Math.hypot(...parts.map(p=>p[1]))||1e-9,sh=Math.hypot(...parts.map(p=>p[2]))||1e-9,h=mm/2000/m;let p;
+  if(shape==='round'){const n=80;let a=0;for(let i=0;i<=n;i++){const x=-h+2*h*i/n,y=Math.sqrt(Math.max(0,h*h-x*x)),f=Math.exp(-x*x/(2*sh*sh))/(sh*2.5066283)*(2*Phi(y/sv)-1);a+=f*(i===0||i===n?1:i%2?4:2)}p=a*(2*h/n)/3}
+  else p=(2*Phi(h/sh)-1)*(2*Phi((shape==='deer'?h*0.55:h)/sv)-1);
+  const big=parts.map(x=>[x[0],Math.max(x[1],x[2])]).sort((a,c)=>c[1]-a[1])[0];
+  return {p:Math.min(1,Math.max(0,p)),sv,sh,big,parts}}
+// Truing: the MV (or BC) that makes the math match the recorded dope in use
+function trueFit(kind){const r=R(),ld0=L();if(corrections(r,ld0).length<2)return null;
+  const err=val=>{const pts=corrections(r,{...ld0,[kind]:val});return pts.reduce((a,q)=>a+q[1]*q[1],0)/Math.max(1,pts.length)};
+  let a=kind==='mv'?ld0.mv-500:ld0.bc*0.5,b=kind==='mv'?ld0.mv+500:ld0.bc*1.8;const gr=(Math.sqrt(5)-1)/2;let c=b-gr*(b-a),d=a+gr*(b-a),fc=err(c),fd=err(d);
+  for(let i=0;i<26;i++){if(fc<fd){b=d;d=c;fd=fc;c=b-gr*(b-a);fc=err(c)}else{a=c;c=d;fc=fd;d=a+gr*(b-a);fd=err(d)}}
+  const val=(a+b)/2,out={v:val,rms:Math.sqrt(err(val)),rms0:Math.sqrt(err(ld0[kind]))};corrections(r,ld0);return out}
 
 // ---------- Location, live weather, compass ----------
 const inFrame=(()=>{try{return window.self!==window.top}catch{return true}})();
@@ -343,6 +406,7 @@ function setSun(on){S.sun=!!on;document.body.classList.toggle('sun',S.sun);$('su
 // ---------- UI ----------
 const fmt=(v,u)=>(v=Math.abs(v)<(u==='moa'?.125:.05)?0:v,u==='moa'?(Math.round(v*4)/4).toFixed(2):v.toFixed(1));
 function boot(){
+  $('e_clock2').innerHTML=[12,1,2,3,4,5,6,7,8,9,10,11].map(c=>`<option value="${c}">${c}${c===12?' head':c===6?' tail':c===3?' from right':c===9?' from left':''}</option>`).join('');
   $('e_clock').innerHTML=[12,1,2,3,4,5,6,7,8,9,10,11].map(c=>`<option value="${c}">${c}${c===12?' head':c===6?' tail':c===3?' from right':c===9?' from left':''}</option>`).join('');
   setSun(S.sun);bind();renderAll();showTab(S.tab);
   if(!inFrame&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}
@@ -350,14 +414,15 @@ function renderAll(){renderRifles();fillEnv();renderLoad();renderRifleForm();ren
 function renderRifles(){$('rifles').innerHTML=S.rifles.map(r=>`<button data-r="${esc(r.id)}" class="${r.id===S.rid?'on':''}">${esc(r.name)}</button>`).join('');
   $('hdrLoad').textContent=`${L().name} · ${L().mv} fps`}
 function fillSpots(){$('sp_sel').innerHTML='<option value="">None picked</option>'+S.spots.map((x,i)=>`<option value="${i}"${S.spot==i&&S.spot!==''?' selected':''}>${esc(x.name)} · ${esc(x.alt)} m</option>`).join('')}
-function fillEnv(){fillSpots();for(const k of['temp','press','ptype','alt','rh','angle','wind','clock','lat','az'])$('e_'+k).value=S.env[k];$('e_cor').checked=S.env.cor;$('e_ru').value=S.ru;
+function fillEnv(){fillSpots();for(const k of['temp','press','ptype','alt','rh','angle','wind','clock','lat','az','split','wind2','clock2','ptemp','shape','plate','wErr','rErr'])$('e_'+k).value=S.env[k];for(const k of['cor','w2on','ptSame'])$('e_'+k).checked=!!S.env[k];
+  $('w2box').hidden=!S.env.w2on;$('ptbox').hidden=!!S.env.ptSame;$('e_split').previousSibling.textContent=`Far wind starts at (${S.ru})`;$('e_rErr').previousSibling.textContent=`Range error ± ${S.ru}`;$('e_ru').value=S.ru;
   $('r_unit').textContent=S.ru==='yd'?'yards':'metres';$('r_sl').max=S.ru==='yd'?2000:1850;$('r_sl').min=S.ru==='yd'?100:100;
   $('c_step').value=S.card.step;$('c_max').value=S.card.max;$('c_wind').value=S.card.wind;$('c_mode').value=R().corr||'blend'}
 function dirTxt(rad,u,click){const v=toU(rad,u),side=v>0?'L':'R';return{v:Math.abs(v),side,clicks:Math.round(Math.abs(v)/click)}}
 function solveNow(){
   const r=R(),ld=L(),u=r.units,ul=u==='moa'?'MOA':'mil';
   $('r_in').value=S.range;$('r_sl').value=S.range;
-  const m=S.range*RU(),{rows,E,sg:s,pts}=solveRanges([m]),x=rows[0];
+  const m=S.range*RU(),{rows,E,sg:s,pts,mv:mvNow,aj}=solveRanges([m]),x=rows[0];
   const da=145442.16*(1-(E.rho/1.225)**0.234969);
   $('envSub').textContent=`Air density ${E.rho.toFixed(3)} kg/m³, density altitude ${Math.round(da).toLocaleString()} ft${S.env.ptype==='qnh'?`, station pressure ${E.stn.toFixed(0)} hPa`:''}. Zero assumed set on a standard day.`;
   if(!x){$('o_el').textContent='–';$('warn').textContent='Out of range for this load.';return}
@@ -368,13 +433,28 @@ function solveNow(){
   $('o_w').innerHTML=w.v<0.05?`0<small> ${ul}</small>`:`${w.side} ${fmt(w.v,u)}<small> ${ul}</small>`;
   $('o_wc').textContent=w.v<0.05?'No wind hold':`Hold or dial ${w.clicks} clicks ${w.side==='L'?'left':'right'}`;
   const ftlb=ld.w*(x.vel/FPS)**2/450436, dropIn=-x.drop/0.0254;
-  $('facts').innerHTML=[['Velocity',`${Math.round(x.vel/FPS)} fps`],['Mach',x.mach.toFixed(2)],['Time',`${x.tof.toFixed(2)} s`],['Energy',`${Math.round(ftlb)} ft·lb`],['Drop',`${Math.round(dropIn)} in`],['Stability',s?s.toFixed(2):'–']].map(([a,b])=>`<span>${a} <b>${b}</b></span>`).join('');
+  $('facts').innerHTML=[['Velocity',`${Math.round(x.vel/FPS)} fps`],['Mach',x.mach.toFixed(2)],['Time',`${x.tof.toFixed(2)} s`],['Energy',`${Math.round(ftlb)} ft·lb`],['Drop',`${Math.round(dropIn)} in`],['Stability',s?s.toFixed(2):'–'],...(Math.abs(mvNow-ld.mv)>=1?[['MV today',`${Math.round(mvNow)} fps`]]:[]),...(Math.abs(toU(aj,u))>=0.05?[['Aero jump',`${aj>0?'+':''}${fmt(toU(aj,u),u)} ${ul}`]]:[])].map(([a,b])=>`<span>${a} <b>${b}</b></span>`).join('');
   const wn=[];if(x.mach<1)wn.push('Subsonic here: expect much bigger spread.');else if(x.mach<1.2)wn.push('Transonic zone: the least reliable numbers on the card.');
   if(s&&s<1.3)wn.push(`Stability ${s.toFixed(2)} is marginal (1.5+ wanted). Expect BC loss in cold dense air.`);
   if(!useC&&(R().corr||'blend')!=='math')wn.push('No recorded dope for this rifle yet, so this is the math.');
   $('warn').textContent=wn.join(' ');
   drawRet(u,toU(x.wd,u),ev);
+  renderHit(m);
 }
+function pctTxt(p){return p>=0.995?'99%+':p<0.005?'under 1%':`${Math.round(p*100)}%`}
+function renderHit(m){const h=hitChance(m,S.env.shape,+S.env.plate||300),u=R().units,ul=u==='moa'?'MOA':'mil';
+  if(!h){$('hitOut').textContent='';return}
+  $('hitOut').innerHTML=`<div class="o"><div class="l">First-round hit, ${esc(S.env.plate)} mm ${esc(S.env.shape)} at ${S.range} ${S.ru}</div><div class="big">${pctTxt(h.p)}</div><div class="c">Spread ±${toU(h.sv,u).toFixed(2)} up/down, ±${toU(h.sh,u).toFixed(2)} left/right (${ul}, 1 SD). Biggest cause: ${esc(h.big[0])}.</div></div>`+
+   `<div style="margin-top:8px">${h.parts.map(q=>{const v=Math.max(q[1],q[2]),mx=Math.max(...h.parts.map(z=>Math.max(z[1],z[2])))||1;return `<div style="display:grid;grid-template-columns:8.5em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:14px;margin:3px 0"><span>${q[0]}</span><span style="height:8px;background:var(--line);border-radius:2px"><span style="display:block;height:8px;width:${(v/mx*100).toFixed(0)}%;background:var(--cy);border-radius:2px"></span></span><span class="num" style="text-align:right">${toU(v,u).toFixed(2)}</span></div>`}).join('')}</div>`}
+// ---------- Target card ----------
+function tgtEnv(t){const o={angle:+t.ang||0};if(t.az!==''&&t.az!=null&&isFinite(+t.az)){o.az=+t.az;if(S.wxDir!=null){const rel=((S.wxDir-o.az)%360+360)%360;o.clock=Math.round(rel/30)%12||12}}return o}
+function renderTargets(full=true){const r=R(),u=r.units,ul=u==='moa'?'MOA':'mil';
+  $('tgtSub').textContent=`${r.name} · ${L().name}. ${S.env.temp}°C, wind ${S.env.wind} mph from ${S.env.clock} o'clock${S.env.w2on?`, ${S.env.wind2} mph from ${S.env.clock2} beyond ${S.env.split} ${S.ru}`:''}. ${ul}, ${r.click} per click.`;
+  const rows=S.targets.map((t,i)=>{const e=tgtEnv(t),m=(+t.r||0)*RU();if(!m)return '';const res=solveRanges([m],undefined,e),x=res.rows[0];if(!x)return `<tr><td>${esc(t.n)}</td><td>${esc(t.r)}</td><td colspan="4">out of range</td></tr>`;
+    const useC=(r.corr||'blend')!=='math'&&res.pts.length,el=toU(x.el+(useC?x.corr:0),u),w=toU(x.wd,u),h=hitChance(m,t.shape,+t.mm||300,e);
+    return `<tr><td>${esc(t.n)}<br><span class="note" style="margin:0">${esc(t.mm)} mm ${esc(t.shape)}${+t.ang?`, ${esc(t.ang)}°`:''}</span></td><td><button class="btn" data-tgo="${i}" style="min-height:36px;padding:0 8px">${esc(t.r)}</button></td><td class="k">${fmt(el,u)}<br><span class="note" style="margin:0">${Math.round(el/r.click)} cl</span></td><td>${w>0?'L':'R'} ${fmt(Math.abs(w),u)}</td><td>${h?pctTxt(h.p):'–'}</td></tr>`}).join('');
+  $('tgtTbl').innerHTML=`<thead><tr><th>Target</th><th>${S.ru}</th><th>Dial</th><th>Wind</th><th>Hit</th></tr></thead><tbody>${rows}</tbody>`;
+  if(full)$('tgtEdit').innerHTML=S.targets.map((t,i)=>`<div class="grid" style="border-top:1px solid var(--line);padding-top:8px;margin-top:8px"><label>Name<input id="tg_${i}_n" data-tg="${i}" data-k="n" type="text" value="${esc(t.n)}"></label><label>Range ${S.ru}<input id="tg_${i}_r" data-tg="${i}" data-k="r" type="number" inputmode="numeric" value="${esc(t.r)}"></label><label>Shape<select id="tg_${i}_shape" data-tg="${i}" data-k="shape">${['round','square','deer'].map(z=>`<option${t.shape===z?' selected':''}>${z}</option>`).join('')}</select></label><label>Size mm<input id="tg_${i}_mm" data-tg="${i}" data-k="mm" type="number" inputmode="numeric" value="${esc(t.mm)}"></label><label>Angle °<input id="tg_${i}_ang" data-tg="${i}" data-k="ang" type="number" inputmode="decimal" value="${esc(t.ang)}"></label><label>Bearing °<input id="tg_${i}_az" data-tg="${i}" data-k="az" type="number" inputmode="decimal" placeholder="same" value="${esc(t.az)}"></label><div class="btns" style="grid-column:1/-1;margin:0"><button class="btn" data-tgdel="${i}">Delete</button></div></div>`).join('')}
 function drawRet(u,wd,ev){
   const span=u==='moa'?16:5,k=70/span,step=u==='moa'?2:1,ul=u==='moa'?'MOA':'mil';let g='';
   const sun=document.body.classList.contains('sun'),lc=sun?'#03121e':'#46e6ff';g+=`<circle r="72" fill="${sun?'#ffffff':'#020910'}" stroke="${lc}" stroke-width="1.5"/><circle r="72" fill="none" stroke="${lc}" stroke-opacity=".25" stroke-width="6"/>`;
@@ -404,17 +484,18 @@ function renderCard(){
 function renderLoad(){
   const r=R(),ld=L();
   $('loads').innerHTML=r.loads.map((l,i)=>`<button data-ld="${i}" class="${i===r.load?'on':''}">${esc(l.name)}</button>`).join('');
-  const f=[['name','Name','text'],['mv','Muzzle velocity fps'],['bc','BC'],['type','Drag model','sel'],['w','Bullet weight gr'],['len','Bullet length in'],['dia','Diameter in'],['sd','MV SD fps']];
+  const f=[['name','Name','text'],['mv','Muzzle velocity fps'],['bc','BC'],['type','Drag model','sel'],['w','Bullet weight gr'],['len','Bullet length in'],['dia','Diameter in'],['sd','MV SD fps'],['ptRef','MV measured at powder °C'],['ptSens','Powder temp change, fps per °C']];
   $('loadForm').innerHTML=f.map(([k,lab,t])=>t==='sel'?`<label>${lab}<select id="ld_${k}" data-ld-k="${k}"><option${ld[k]==='G7'?' selected':''}>G7</option><option${ld[k]==='G1'?' selected':''}>G1</option></select></label>`
-    :`<label>${lab}<input id="ld_${k}" data-ld-k="${k}" ${t==='text'?'type="text"':'type="number" inputmode="decimal" step="any"'} value="${esc(ld[k]??'')}"></label>`).join('');
+    :`<label>${lab}<input id="ld_${k}" data-ld-k="${k}" ${t==='text'?'type="text"':'type="number" inputmode="decimal" step="any"'} value="${esc(ld[k]??(k==='ptRef'?15:k==='ptSens'?0:''))}"></label>`).join('')+
+    `<label style="grid-column:1/-1">Chrono readings: powder °C then fps, one per line<textarea id="ld_ptTxt" data-ld-k="ptTxt" rows="3" placeholder="-2 2668&#10;8 2701&#10;20 2738">${esc(ld.ptTxt||'')}</textarea></label><div class="btns" style="grid-column:1/-1;margin:0"><button class="btn" id="ptFit">Work out temperature change from readings</button></div><p class="note" id="ptNote" style="grid-column:1/-1">${(+ld.ptSens)?`MV moves ${(+ld.ptSens).toFixed(2)} fps per °C from ${ld.ptRef??15}°C.`:'No temperature change set yet, so MV stays the same in the cold. Chrono at two or more temperatures, at least 10°C apart, and enter the readings.'}</p>`;
   sgNote()}
 function sgNote(){const r=R(),ld=L(),E=envSI(S.env),s=sg(ld,r.twist,E),sc=sg(ld,r.twist,{...E,...air(-5,1030,80)});
   $('sgNote').textContent=s?`Miller stability ${s.toFixed(2)} today, ${sc.toFixed(2)} on a −5°C high-pressure day (1.5 or more is fully stable). Bullet lengths are estimates, so measure yours and put them in.`:'Add bullet length, diameter and twist to see stability.'}
 function renderRifleForm(){const r=R();
-  const f=[['name','Short name','text'],['scope','Scope','text'],['units','Turret units','u'],['click','Click value'],['sh','Sight height mm'],['zero','Zero yd'],['twist','Twist in per turn']];
+  const f=[['name','Short name','text'],['scope','Scope','text'],['units','Turret units','u'],['click','Click value'],['sh','Sight height mm'],['zero','Zero yd'],['twist','Twist in per turn'],['group','Group size MOA (5 shots)']];
   $('rifleForm').innerHTML=f.map(([k,lab,t])=>t==='u'?`<label>${lab}<select id="rf_${k}" data-rf-k="${k}"><option value="mil"${r.units==='mil'?' selected':''}>mil</option><option value="moa"${r.units==='moa'?' selected':''}>MOA</option></select></label>`
     :`<label>${lab}<input id="rf_${k}" data-rf-k="${k}" ${t==='text'?'type="text"':'type="number" inputmode="decimal" step="any"'} value="${esc(r[k]??'')}"></label>`).join('')+
-    `<p class="note" style="grid-column:1/-1">Sight heights are estimates until you measure them (centre of scope to centre of bore).</p>`}
+    `<p class="note" style="grid-column:1/-1">Sight heights and group sizes are estimates until you measure them (sight height is centre of scope to centre of bore). Group size feeds the hit chance.</p>`}
 function renderDope(){const r=R(),ld=L(),pts=corrections(r,ld),fo=fitOffset(pts),u=r.units,ul=u==='moa'?'MOA':'mil';
   $('dopeFit').textContent=pts.length?`With ${ld.name}: ${fo.n} point${fo.n>1?'s':''} in use. One constant offset of ${fo.c>0?'+':''}${fmt(toU(fo.c,u),u)} ${ul} fits them to ±${fmt(toU(fo.rms,u),u)}. Now using: ${({blend:'blend between my ranges',offset:'one constant offset',math:'math only'})[r.corr||'blend']} (change it on the Card tab).`:`No recorded dope for ${ld.name} yet.`;
   $('dopeSessions').innerHTML=r.dope.map((s,i)=>{const rows=s._rows||[],ul=s.unit==='moa'?'MOA':'mil';
@@ -431,9 +512,9 @@ function renderDope(){const r=R(),ld=L(),pts=corrections(r,ld),fo=fitOffset(pts)
    <div class="btns"><button class="btn" data-dsdel="${i}">Delete session</button></div></div>`}).join('')||'<p class="note">No recorded dope yet. Add a session after your next outing and the card will follow it.</p>'}
 
 let tmr;const later=(fn)=>{clearTimeout(tmr);tmr=setTimeout(fn,120)};
-const recalc=()=>{save();later(()=>{solveNow();renderCard();renderRifles()})};
+const recalc=()=>{save();later(()=>{solveNow();renderCard();renderRifles();if(S.tab==='tgt')renderTargets(false)})};
 function showTab(t){S.tab=t;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
-  document.querySelectorAll('.tab').forEach(x=>x.hidden=x.id!=='tab-'+t);save();window.scrollTo(0,0)}
+  document.querySelectorAll('.tab').forEach(x=>x.hidden=x.id!=='tab-'+t);if(t==='tgt')renderTargets();save();window.scrollTo(0,0)}
 function setRange(v){const max=+$('r_sl').max;S.range=Math.max(25,Math.min(max,Math.round(v)));save();solveNow();renderCard()}
 function bind(){
   document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
@@ -442,6 +523,18 @@ function bind(){
     if(b.dataset.ld){R().load=+b.dataset.ld;save();return renderAll()}
     if(b.dataset.dsdel!=null){if(b.dataset.armed){R().dope.splice(+b.dataset.dsdel,1);save();renderAll()}else{b.dataset.armed=1;b.textContent='Tap again to delete'}return}
     const id=b.id;
+    if(b.dataset.tgo!=null){const t=S.targets[+b.dataset.tgo];S.range=+t.r;Object.assign(S.env,{angle:+t.ang||0,plate:+t.mm,shape:t.shape});const e=tgtEnv(t);if(e.az!=null)S.env.az=e.az;if(e.clock)S.env.clock=e.clock;save();fillEnv();solveNow();renderCard();return showTab('solve')}
+    if(b.dataset.tgdel!=null){if(b.dataset.armed){S.targets.splice(+b.dataset.tgdel,1);save();renderTargets()}else{b.dataset.armed=1;b.textContent='Tap again to delete'}return}
+    if(id==='tgAdd'){S.targets.push({n:'Plate',r:S.range,shape:'round',mm:+S.env.plate||450,ang:0,az:''});save();return renderTargets()}
+    if(id==='tgCopy'){const r=R(),u=r.units;const t=[`${r.name} ${L().name}  ${S.env.temp}C wind ${S.env.wind}mph ${S.env.clock}oc`,...S.targets.map(t=>{const m=+t.r*RU(),res=solveRanges([m],undefined,tgtEnv(t)),x=res.rows[0];if(!x)return t.n+' out of range';const useC=(r.corr||'blend')!=='math'&&res.pts.length,w=toU(x.wd,u);return `${t.n}\t${t.r}\t${fmt(toU(x.el+(useC?x.corr:0),u),u)}\t${fmt(Math.abs(w),u)}${w>0?'L':'R'}`})].join('\n');navigator.clipboard?.writeText(t).then(()=>b.textContent='Copied',()=>b.textContent='Copy not allowed here');return}
+    if(id==='ptFit'){const ld=L(),pts=(ld.ptTxt||'').split('\n').map(l=>l.trim().split(/[\s,;]+/).map(Number)).filter(a=>a.length>=2&&isFinite(a[0])&&isFinite(a[1])&&a[1]>500);
+      if(pts.length<2||Math.max(...pts.map(q=>q[0]))-Math.min(...pts.map(q=>q[0]))<5){$('ptNote').textContent='Need two or more readings at least 5°C apart (10°C or more is better).';return}
+      const n=pts.length,mt=pts.reduce((a,q)=>a+q[0],0)/n,mv=pts.reduce((a,q)=>a+q[1],0)/n,k=pts.reduce((a,q)=>a+(q[0]-mt)*(q[1]-mv),0)/pts.reduce((a,q)=>a+(q[0]-mt)**2,0);
+      ld.ptSens=Math.round(k*100)/100;ld.ptRef=Math.round(mt*10)/10;ld.mv=Math.round(mv);zc.clear();save();renderLoad();renderRifles();solveNow();renderCard();$('ptNote').textContent=`From ${n} readings: ${ld.ptSens} fps per °C. MV set to ${ld.mv} fps at ${ld.ptRef}°C.`;return}
+    if(id==='trBtn'){b.textContent='Working…';setTimeout(()=>{const r=R(),ld=L(),u=r.units,ul=u==='moa'?'MOA':'mil',a=trueFit('mv'),c=trueFit('bc');b.textContent='True this load to my dope';
+      if(!a){$('trOut').innerHTML='<p class="note">Needs at least two recorded points in use for this load.</p>';return}
+      $('trOut').innerHTML=`<p class="note" style="color:var(--ink)">Your recorded points miss the math by ${fmt(toU(a.rms0,u),u)} ${ul} on average. Matching them by velocity needs <b>${Math.round(a.v)} fps</b> (leaves ±${fmt(toU(a.rms,u),u)}); by BC it needs <b>${c.v.toFixed(3)}</b> (leaves ±${fmt(toU(c.rms,u),u)}). If neither is believable, the gap is more likely the scope, zero or ranges than the bullet.</p><div class="btns"><button class="btn" data-trset="mv" data-v="${Math.round(a.v)}">Use ${Math.round(a.v)} fps</button><button class="btn" data-trset="bc" data-v="${c.v.toFixed(3)}">Use BC ${c.v.toFixed(3)}</button></div>`},30);return}
+    if(b.dataset.trset){const ld=L();ld[b.dataset.trset]=+b.dataset.v;zc.clear();save();$('trOut').innerHTML=`<p class="note">Set ${b.dataset.trset==='mv'?'MV':'BC'} to ${b.dataset.v}. Change it back on the load if you prefer.</p>`;renderLoad();renderRifles();renderDope();solveNow();renderCard();return}
     if(id==='wxBtn')return liveWx();
     if(id==='cmpBtn')return compass();
     if(id==='sunBtn'){setSun(!S.sun);save();return solveNow()}
@@ -467,11 +560,12 @@ function bind(){
     if(t.id==='sp_sel'){S.spot=t.value;const sp=S.spots[+t.value];if(t.value!==''&&sp){Object.assign(S.env,{alt:sp.alt,lat:sp.lat,az:sp.az});clockFromDir();fillEnv()}save();solveNow();return renderCard()}
     if(t.id.startsWith('e_')){const k=t.id.slice(2);
       if(k==='ru'){const f=t.value==='yd'?1/YD:YD;if(t.value!==S.ru){S.range=Math.round(S.range*(S.ru==='yd'?YD:1/YD));S.card.max=Math.round(S.card.max*(S.ru==='yd'?YD:1/YD)/50)*50;S.ru=t.value;fillEnv()}save();solveNow();return renderCard()}
-      S.env[k]=k==='cor'?t.checked:k==='ptype'?t.value:+t.value;if(k==='az'&&S.wxDir!=null){clockFromDir();$('e_clock').value=S.env.clock}if(k==='clock')S.wxDir=null;sgNote();return recalc()}
+      S.env[k]=['cor','w2on','ptSame'].includes(k)?t.checked:['ptype','shape'].includes(k)?t.value:+t.value;if(k==='w2on'||k==='ptSame')fillEnv();if(k==='az'&&S.wxDir!=null){clockFromDir();$('e_clock').value=S.env.clock}if(k==='clock')S.wxDir=null;sgNote();return recalc()}
     if(t.id==='c_mode'){R().corr=t.value;save();solveNow();renderCard();return renderDope()}
     if(t.id.startsWith('c_')){S.card[t.id.slice(2)]=t.value;return recalc()}
-    if(t.dataset.ldK){const k=t.dataset.ldK;L()[k]=(k==='name'||k==='type')?t.value:+t.value;zc.clear();sgNote();if(k==='name')renderLoad();return recalc()}
+    if(t.dataset.ldK){const k=t.dataset.ldK;L()[k]=(k==='name'||k==='type'||k==='ptTxt')?t.value:+t.value;zc.clear();sgNote();if(k==='name')renderLoad();return recalc()}
     if(t.dataset.rfK){const k=t.dataset.rfK,r=R();r[k]=(k==='name'||k==='scope'||k==='units')?t.value:+t.value;zc.clear();if(k==='name')renderRifles();sgNote();return recalc()}
+    if(t.dataset.tg!=null){const tg=S.targets[+t.dataset.tg],k=t.dataset.k;tg[k]=(k==='n'||k==='shape'||k==='az')?t.value:+t.value;save();later(()=>renderTargets(false));return}
     if(t.dataset.ds!=null){const s=R().dope[+t.dataset.ds],k=t.dataset.k;s[k]=k==='zero'?+t.value:t.value;return recalc()}
   });
   // render the load and dope forms again when leaving a field, so corrections tables update
