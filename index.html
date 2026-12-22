@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Field dope</title>
-<meta name="claude:search" content="A ballistics calculator for long range rifle shooting, made for phones. Pick a rifle and load, enter range, weather and wind, and read elevation and windage in mil or MOA with turret clicks, plus a printable-style dope card. Cards come from a point-mass G1/G7 solver and can be corrected to the shooter's own recorded field dope. Includes powder temperature, truing, aerodynamic jump, two winds, a target card with hit chance. Saved shooting spots, phone location and live weather fill in altitude, latitude, pressure, temperature and wind. Dark sci-fi HUD look with a high-contrast sun mode. Similar to a Kestrel or Applied Ballistics solver.">
+<meta name="claude:search" content="A ballistics calculator for long range rifle shooting, made for phones. Pick a rifle and load, enter range, weather and wind, and read elevation and windage in mil or MOA with turret clicks, plus a printable-style dope card. Cards come from a point-mass G1/G7 solver and can be corrected to the shooter's own recorded field dope. Includes a shot log, scope tracking test, powder temperature, truing, aerodynamic jump, two winds, a target card with hit chance. Saved shooting spots, phone location and live weather fill in altitude, latitude, pressure, temperature and wind. Dark sci-fi HUD look with a high-contrast sun mode. Similar to a Kestrel or Applied Ballistics solver.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -94,8 +94,12 @@ tr.trans td{color:var(--mute)}
 body.sun #wxStat{color:#0b6b36}
 #wxStat.err{color:var(--warn)}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;background:rgba(4,8,14,.94);border-top:1px solid #1b3a52;padding:6px max(10px,env(safe-area-inset-left,0px)) calc(6px + env(safe-area-inset-bottom,0px));z-index:5;backdrop-filter:blur(8px)}
-nav button{flex:1;min-height:52px;border:1px solid transparent;background:transparent;color:#7f9bb0;font:700 15px var(--disp);letter-spacing:.1em;cursor:pointer;border-radius:4px}
+nav button{flex:1;min-height:52px;padding:0;border:1px solid transparent;background:transparent;color:#7f9bb0;font:700 15px var(--disp);letter-spacing:.1em;cursor:pointer;border-radius:4px}
 nav button.on{color:#46e6ff;border-color:#1b3a52;background:#0a1420;text-shadow:0 0 10px rgba(70,230,255,.6)}
+
+.logrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;margin-top:12px}.logrow .l{font:600 12px var(--disp);letter-spacing:.12em;color:var(--mute);text-transform:uppercase}
+.logbtns{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:8px}.logbtns .btn{padding:0 4px;font-size:14px;line-height:1.1}
+@media(max-width:600px){nav button{font-size:13px;letter-spacing:.04em}}
 @media(max-width:600px){table{font-size:14px}th,td{padding:6px 4px}}
 @media(max-width:380px){.ret{grid-template-columns:120px minmax(0,1fr)}.ret svg{width:120px;height:120px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -120,6 +124,9 @@ nav button.on{color:#46e6ff;border-color:#1b3a52;background:#0a1420;text-shadow:
       <div class="o"><div class="l">Wind</div><div class="big" id="o_w">–</div><div class="c" id="o_wc"></div></div>
     </div>
     <div class="facts" id="facts"></div>
+    <div class="logrow"><span class="l">Log this shot</span><input id="lg_dial" type="number" inputmode="decimal" step="any" placeholder="Dialled, if different" aria-label="Dialled, if different"></div>
+    <div class="logbtns"><button class="btn acc" data-shot="hit">Hit</button><button class="btn" data-shot="high">Miss high</button><button class="btn" data-shot="low">Miss low</button><button class="btn" data-shot="left">Miss left</button><button class="btn" data-shot="right">Miss right</button></div>
+    <p id="lgMsg" class="note" aria-live="polite"></p>
     <div class="warn" id="warn"></div>
     <div class="ret"><svg id="ret" viewBox="-75 -75 150 150" aria-label="Reticle hold"></svg><p id="retTxt"></p></div>
   </div>
@@ -205,6 +212,19 @@ nav button.on{color:#46e6ff;border-color:#1b3a52;background:#0a1420;text-shadow:
   </div>
 </section>
 
+<section class="tab" id="tab-log" hidden>
+  <div class="card">
+    <h2>Shot log</h2>
+    <div id="logStats"></div>
+    <div class="btns"><button class="btn acc" id="lgDope">Add my hits to my dope</button><button class="btn" id="lgCopy">Copy log as CSV</button></div>
+    <p class="note" id="lgNote"></p>
+  </div>
+  <div class="card">
+    <h2>Shots</h2>
+    <div class="scroll"><table id="logTbl"></table></div>
+  </div>
+</section>
+
 <section class="tab" id="tab-rifle" hidden>
   <div class="card">
     <h2>Load</h2>
@@ -227,6 +247,18 @@ nav button.on{color:#46e6ff;border-color:#1b3a52;background:#0a1420;text-shadow:
     <div class="btns"><button class="btn" id="dsAdd">Add a session</button></div>
   </div>
   <div class="card">
+    <h2>Scope tracking test</h2>
+    <p class="sub">Checks whether your elevation clicks move the shot by what the turret says. Hang a tall target with a plumb line at a measured distance (100 yd is easiest). Fire three at an aim point near the bottom. Dial up a big amount (as much as you use at long range), aim at the same point and fire three more. Measure between the centres of the two groups.</p>
+    <div class="grid">
+      <label>Target distance<input id="tt_dist" type="number" inputmode="decimal" value="100"></label>
+      <label>Distance unit<select id="tt_du"><option value="yd">yd</option><option value="m">m</option></select></label>
+      <label id="tt_dlab">Dialled up<input id="tt_dial" type="number" inputmode="decimal" placeholder="e.g. 30"></label>
+      <label>Measured gap<input id="tt_meas" type="number" inputmode="decimal" placeholder="between group centres"></label>
+      <label>Gap measured in<select id="tt_mu"><option value="in">inches</option><option value="cm">cm</option></select></label>
+    </div>
+    <div id="ttOut" style="margin-top:10px"></div>
+  </div>
+  <div class="card">
     <h2>Move to another device</h2>
     <p class="sub">Your edits are kept on this device only. Copy them here, then paste on the other device.</p>
     <textarea id="json" rows="3" placeholder="Paste copied rifles here"></textarea>
@@ -234,7 +266,7 @@ nav button.on{color:#46e6ff;border-color:#1b3a52;background:#0a1420;text-shadow:
   </div>
 </section>
 </main>
-<nav><button data-t="solve" class="on">Solve</button><button data-t="tgt">Targets</button><button data-t="card">Card</button><button data-t="rifle">Rifle</button></nav>
+<nav><button data-t="solve" class="on">Solve</button><button data-t="tgt">Targets</button><button data-t="card">Card</button><button data-t="log">Log</button><button data-t="rifle">Rifle</button></nav>
 
 <script>
 {
@@ -275,7 +307,7 @@ const start=d=>{
   S=(d&&Object.keys(d).length)?d:saved||{};
   S.rifles=S.rifles||clone(DEF);S.env={...ENV0,...S.env};
   S.rid=S.rid||'300prc';S.range=S.range||1000;S.ru=S.ru||'yd';S.tab=S.tab||'solve';
-  S.card={step:100,max:1760,wind:'now',mode:'corr',...S.card};S.spots=S.spots||[];S.targets=S.targets||clone(TGT0);
+  S.card={step:100,max:1760,wind:'now',mode:'corr',...S.card};S.spots=S.spots||[];S.targets=S.targets||clone(TGT0);S.log=S.log||[];
   if((S.dv|0)<2){for(const r of S.rifles){const d=DEF.find(x=>x.id===r.id);if(!d)continue;r.corr=d.corr;if(r.id!=='223')r.dope=clone(d.dope)}S.dv=2}
   window.claude?.hot?.snapshot?.(()=>S);
   boot();
@@ -335,7 +367,7 @@ function corrections(r,ld){
   for(const s of r.dope){s._rows=null;if(s.ld&&ld.name&&s.ld!==ld.name)continue;const ds=parseDope(s);if(!ds.length)continue;
     const zm=s.zero*(s.zu==='yd'?YD:1),rm=s.ru==='yd'?YD:1,th=rifleZero(r,ld,zm);
     const list=ds.map(d=>({...d,m:d.r*rm})).sort((a,b)=>a.m-b.m);
-    const rows=fly(ld,r.sh/1000,CALM,th,list.map(d=>d.m));
+    const rows=fly(ld,r.sh/1000,CALM,th,list.map(d=>d.m)),trk=+r.track||1;rows.forEach(q=>q.el/=trk);
     list.forEach((d,i)=>{const row=rows[i];if(!row)return;const math=toU(row.el,s.unit);
       d.math=math;d.delta=d.e-math;d.unit=s.unit;d.sess=s.name;if(!d.off)pts.push([d.m,fromU(d.e,s.unit)-row.el])});
     s._rows=list}
@@ -353,7 +385,7 @@ function solveRanges(ms,windOverride,envOver={}){
   env.splitM=(+env.split||0)*RU();env.aj=env.cor;
   const r=R(),ld0=L(),ld={...ld0,mv:mvAt(ld0,env)},zm=r.zero*YD,th=rifleZero(r,ld0,zm),E=envSI(env,true,windOverride),s=sg(ld,r.twist,E);
   const rows=fly(ld,r.sh/1000,E,th,ms,E.cor?s:0),pts=corrections(r,ld0),aj=ajRad(ld,s,env);
-  const mode=r.corr||'blend';rows.forEach(x=>{x.corr=corrAt(pts,x.r,zm,mode);x.aj=aj;x.el-=aj});
+  const mode=r.corr||'blend';const trk=+r.track||1;rows.forEach(x=>{x.el=(x.el-aj)/trk;x.corr=corrAt(pts,x.r,zm,mode);x.aj=aj});
   return {rows,E,sg:s,pts,mv:ld.mv,aj}}
 // Hit chance: vertical and horizontal spread from group, MV SD, range error and wind-call error, against the plate's shape
 const Phi=x=>{const t=1/(1+0.2316419*Math.abs(x)),d=0.3989423*Math.exp(-x*x/2),q=d*t*(0.3193815+t*(-0.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return x>0?1-q:q};
@@ -362,11 +394,13 @@ function hitChance(m,shape,mm,envOver={}){
   const v=solveRanges([m],undefined,{...envOver,_dmv:10}).rows[0],w1=solveRanges([m],1,envOver).rows[0],w0=solveRanges([m],0,envOver).rows[0];
   const dEdR=(b[2].el-b[0].el)/10,dEdV=(v.el-b[1].el)/10,dWdM=w1.wd-w0.wd,g=(+r.group||0.6)*MOA/3.08;
   const parts=[['your group',g,g],['velocity spread',Math.abs(dEdV)*(+ld.sd||0),0],['range error',Math.abs(dEdR)*(+S.env.rErr||0)*RU(),0],['wind call',0,Math.abs(dWdM)*(+S.env.wErr||0)]];
-  const sv=Math.hypot(...parts.map(p=>p[1]))||1e-9,sh=Math.hypot(...parts.map(p=>p[2]))||1e-9,h=mm/2000/m;let p;
+  const sv=Math.hypot(...parts.map(p=>p[1]))||1e-9,sh=Math.hypot(...parts.map(p=>p[2]))||1e-9,h=mm/2000/m;
+  const big=parts.map(x=>[x[0],Math.max(x[1],x[2])]).sort((a,c)=>c[1]-a[1])[0];
+  return {p:probShape(h,shape,sv,sh),sv,sh,big,parts,h,shape,shg:g,wpm:Math.abs(dWdM)}}
+function probShape(h,shape,sv,sh){sv=sv||1e-9;sh=sh||1e-9;let p;
   if(shape==='round'){const n=80;let a=0;for(let i=0;i<=n;i++){const x=-h+2*h*i/n,y=Math.sqrt(Math.max(0,h*h-x*x)),f=Math.exp(-x*x/(2*sh*sh))/(sh*2.5066283)*(2*Phi(y/sv)-1);a+=f*(i===0||i===n?1:i%2?4:2)}p=a*(2*h/n)/3}
   else p=(2*Phi(h/sh)-1)*(2*Phi((shape==='deer'?h*0.55:h)/sv)-1);
-  const big=parts.map(x=>[x[0],Math.max(x[1],x[2])]).sort((a,c)=>c[1]-a[1])[0];
-  return {p:Math.min(1,Math.max(0,p)),sv,sh,big,parts}}
+  return Math.min(1,Math.max(0,p))}
 // Truing: the MV (or BC) that makes the math match the recorded dope in use
 function trueFit(kind){const r=R(),ld0=L();if(corrections(r,ld0).length<2)return null;
   const err=val=>{const pts=corrections(r,{...ld0,[kind]:val});return pts.reduce((a,q)=>a+q[1]*q[1],0)/Math.max(1,pts.length)};
@@ -410,7 +444,7 @@ function boot(){
   $('e_clock').innerHTML=[12,1,2,3,4,5,6,7,8,9,10,11].map(c=>`<option value="${c}">${c}${c===12?' head':c===6?' tail':c===3?' from right':c===9?' from left':''}</option>`).join('');
   setSun(S.sun);bind();renderAll();showTab(S.tab);
   if(!inFrame&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}
-function renderAll(){renderRifles();fillEnv();renderLoad();renderRifleForm();renderDope();solveNow();renderCard()}
+function renderAll(){if(S.tab==='log')renderLog();if(S.tab==='rifle')setTimeout(renderTrack);renderRifles();fillEnv();renderLoad();renderRifleForm();renderDope();solveNow();renderCard()}
 function renderRifles(){$('rifles').innerHTML=S.rifles.map(r=>`<button data-r="${esc(r.id)}" class="${r.id===S.rid?'on':''}">${esc(r.name)}</button>`).join('');
   $('hdrLoad').textContent=`${L().name} · ${L().mv} fps`}
 function fillSpots(){$('sp_sel').innerHTML='<option value="">None picked</option>'+S.spots.map((x,i)=>`<option value="${i}"${S.spot==i&&S.spot!==''?' selected':''}>${esc(x.name)} · ${esc(x.alt)} m</option>`).join('')}
@@ -446,6 +480,47 @@ function renderHit(m){const h=hitChance(m,S.env.shape,+S.env.plate||300),u=R().u
   if(!h){$('hitOut').textContent='';return}
   $('hitOut').innerHTML=`<div class="o"><div class="l">First-round hit, ${esc(S.env.plate)} mm ${esc(S.env.shape)} at ${S.range} ${S.ru}</div><div class="big">${pctTxt(h.p)}</div><div class="c">Spread ±${toU(h.sv,u).toFixed(2)} up/down, ±${toU(h.sh,u).toFixed(2)} left/right (${ul}, 1 SD). Biggest cause: ${esc(h.big[0])}.</div></div>`+
    `<div style="margin-top:8px">${h.parts.map(q=>{const v=Math.max(q[1],q[2]),mx=Math.max(...h.parts.map(z=>Math.max(z[1],z[2])))||1;return `<div style="display:grid;grid-template-columns:8.5em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:14px;margin:3px 0"><span>${q[0]}</span><span style="height:8px;background:var(--line);border-radius:2px"><span style="display:block;height:8px;width:${(v/mx*100).toFixed(0)}%;background:var(--cy);border-radius:2px"></span></span><span class="num" style="text-align:right">${toU(v,u).toFixed(2)}</span></div>`}).join('')}</div>`}
+// ---------- Shot log ----------
+const SHOT={hit:'Hit',high:'Miss high',low:'Miss low',left:'Miss left',right:'Miss right'};
+function logShot(res){const r=R(),ld=L(),u=r.units,m=S.range*RU(),sol=solveRanges([m]),x=sol.rows[0];if(!x)return;
+  const useC=(r.corr||'blend')!=='math'&&sol.pts.length,dial=toU(x.el+(useC?x.corr:0),u),w=toU(x.wd,u),typed=$('lg_dial').value.trim(),h=hitChance(m,S.env.shape,+S.env.plate||300);
+  S.log.push({t:Date.now(),rid:r.id,rn:r.name,ld:ld.name,r:S.range,ru:S.ru,m,u,dial:Math.round(dial*100)/100,used:typed!==''&&isFinite(+typed)?+typed:null,wind:Math.round(w*100)/100,temp:S.env.temp,press:S.env.press,ws:S.env.wind,clock:S.env.clock,shape:S.env.shape,mm:+S.env.plate,res,p:h?Math.round(h.p*1000)/1000:null,hm:h?{h:h.h,s:h.shape,sv:h.sv,g:h.shg,w:h.wpm}:null});
+  $('lg_dial').value='';save();const today=S.log.filter(q=>new Date(q.t).toDateString()===new Date().toDateString()).length;
+  $('lgMsg').textContent=`Logged ${SHOT[res].toLowerCase()} at ${S.range} ${S.ru}. ${today} shot${today>1?'s':''} today.`;if(S.tab==='log')renderLog()}
+const pFor=(q,we)=>probShape(q.hm.h,q.hm.s,q.hm.sv,Math.hypot(q.hm.g,q.hm.w*we));
+function windFit(list){const L2=list.filter(q=>q.hm);if(L2.length<8)return null;const act=L2.filter(q=>q.res==='hit').length/L2.length,f=we=>L2.reduce((a,q)=>a+pFor(q,we),0)/L2.length;
+  if(act>=f(0))return{we:0,act,n:L2.length};if(act<=f(15))return{we:15,act,n:L2.length};let lo=0,hi=15;for(let i=0;i<30;i++){const mid=(lo+hi)/2;if(f(mid)>act)lo=mid;else hi=mid}return{we:Math.round((lo+hi)*5)/10,act,n:L2.length}}
+function renderLog(){const r=R(),list=S.log.filter(q=>q.rid===r.id),n=list.length,hits=list.filter(q=>q.res==='hit').length,u=r.units,ul=u==='moa'?'MOA':'mil';
+  if(!n){$('logStats').innerHTML=`<p class="note">No shots logged for the ${esc(r.name)} yet. After each shot, tap Hit or Miss under the dial on Solve. The range, dial, wind call and weather are saved with it.</p>`;$('logTbl').innerHTML='';$('lgNote').textContent='';return}
+  const pr=list.filter(q=>q.p!=null),pAvg=pr.length?pr.reduce((a,q)=>a+q.p,0)/pr.length:null,cnt=k=>list.filter(q=>q.res===k).length;
+  const bands=[[0,550],[550,915],[915,1280],[1280,1e9]].map(([a,b])=>{const l=list.filter(q=>q.m>=a&&q.m<b);return{a,b,n:l.length,h:l.filter(q=>q.res==='hit').length}}).filter(x=>x.n);
+  const bl=x=>{const f=v=>Math.round(v/RU());return x.b>1e8?`${f(x.a)}+ ${S.ru}`:`${x.a?f(x.a):0}–${f(x.b)} ${S.ru}`};
+  const wf=windFit(list);let hint='';const hi=cnt('high'),lo=cnt('low'),le=cnt('left'),ri=cnt('right');
+  if(hi+lo>=4&&Math.max(hi,lo)>=2*Math.min(hi,lo)+2)hint+=` More misses ${lo>hi?'low':'high'} than ${lo>hi?'high':'low'}: your elevation may be ${lo>hi?'short':'long'}, so check the dope at those ranges.`;
+  if(le+ri>=4&&Math.max(le,ri)>=2*Math.min(le,ri)+2)hint+=` Misses lean ${ri>le?'right':'left'}: check your wind direction or spin drift.`;
+  $('logStats').innerHTML=`<div class="out" style="margin-top:0"><div class="o"><div class="l">${esc(r.name)} hit rate</div><div class="big">${Math.round(hits/n*100)}%</div><div class="c">${hits} of ${n} shots</div></div><div class="o"><div class="l">The app predicted</div><div class="big">${pAvg!=null?Math.round(pAvg*100)+'%':'–'}</div><div class="c">average hit chance</div></div></div>`+
+   `<div style="margin-top:10px">${bands.map(x=>`<div style="display:grid;grid-template-columns:9em minmax(0,1fr) 5em;gap:8px;align-items:center;font-size:14px;margin:3px 0"><span>${bl(x)}</span><span style="height:8px;background:var(--line);border-radius:2px"><span style="display:block;height:8px;width:${Math.round(x.h/x.n*100)}%;background:var(--cy);border-radius:2px"></span></span><span class="num" style="text-align:right">${x.h}/${x.n}</span></div>`).join('')}</div>`+
+   `<p class="note" style="color:var(--ink)">Misses: ${hi} high, ${lo} low, ${le} left, ${ri} right.${hint}</p>`+
+   (wf?`<p class="note" style="color:var(--ink)">Your hits fit a wind call error of about <b>±${wf.we} mph</b> over ${wf.n} shots (the app is set to ±${S.env.wErr}). That assumes your group size on the Rifle tab is right.</p><div class="btns"><button class="btn" id="lgWe" data-v="${wf.we}">Use ±${wf.we} mph</button></div>`:`<p class="note">After 8 or more shots it will work out your real wind call error.</p>`);
+  $('logTbl').innerHTML=`<thead><tr><th>When</th><th>${S.ru}</th><th>Dial</th><th>mph@</th><th>Shot</th><th></th></tr></thead><tbody>`+list.map((q,i)=>[q,S.log.indexOf(q)]).reverse().slice(0,300).map(([q,i])=>{const d=new Date(q.t);
+    return `<tr><td>${d.toDateString()===new Date().toDateString()?d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</td><td>${Math.round(q.m/RU())}</td><td>${fmt(q.used??q.dial,q.u)}${q.used!=null?'*':''}</td><td>${q.ws}@${q.clock}</td><td class="${q.res==='hit'?'k':''}">${({hit:'Hit',high:'High',low:'Low',left:'Left',right:'Right'})[q.res]}</td><td><button class="btn" data-lgdel="${i}" style="min-height:34px;padding:0 8px">✕</button></td></tr>`}).join('')+'</tbody>';
+  $('lgNote').textContent=`* you dialled something different from the app. Shots for other rifles show when you pick that rifle. Dial is in ${ul}.`}
+function hitsToDope(){const r=R(),ld=L(),hs=S.log.filter(q=>q.rid===r.id&&q.ld===ld.name&&q.res==='hit'&&q.u===r.units);if(!hs.length)return 0;
+  const by=new Map();for(const q of hs){const k=Math.round(q.m/RU());if(!by.has(k))by.set(k,[]);by.get(k).push(q.used??q.dial)}
+  const txt=[...by].sort((a,b)=>a[0]-b[0]).map(([k,v])=>`${k} ${fmt(v.reduce((a,b)=>a+b,0)/v.length,r.units)}`).join('\n');
+  const name=`Shot log hits, ${ld.name}`,i=r.dope.findIndex(d=>d.name===name),sess={name,zero:r.zero,zu:'yd',ru:S.ru,unit:r.units,ld:ld.name,txt};
+  if(i>=0)r.dope[i]=sess;else r.dope.push(sess);return by.size}
+// ---------- Scope tracking test ----------
+function renderTrack(){const r=R(),u=r.units,ul=u==='moa'?'MOA':'mil';$('tt_dlab').firstChild.textContent=`Dialled up (${ul})`;
+  const d=+$('tt_dist').value*($('tt_du').value==='yd'?YD:1),dial=+$('tt_dial').value,meas=+$('tt_meas').value*($('tt_mu').value==='in'?0.0254:0.01);
+  const cur=+r.track||1,curTxt=cur!==1?`This rifle currently uses a tracking factor of ${cur.toFixed(3)}. `:'';
+  if(!(d>0&&dial>0&&meas>0)){$('ttOut').innerHTML=`<p class="note">${curTxt}Enter the distance, how much you dialled and the gap you measured.</p>${cur!==1?'<div class="btns"><button class="btn" id="ttReset">Reset to 1.000</button></div>':''}`;return}
+  const exp=d*Math.tan(fromU(dial,u)),f=meas/exp,pct=(f-1)*100,shooterMoa=u==='moa'&&Math.abs(f-0.955)<0.012;
+  $('ttOut').innerHTML=`<div class="o"><div class="l">Tracking</div><div class="big">${f.toFixed(3)}</div><div class="c">Expected ${($('tt_mu').value==='in'?exp/0.0254:exp*100).toFixed(2)} ${$('tt_mu').value==='in'?'in':'cm'}, measured ${$('tt_meas').value}. Your clicks move the shot ${Math.abs(pct).toFixed(1)}% ${pct>=0?'more':'less'} than marked${Math.abs(pct)<1?', which is within normal error, so tracking is fine':''}.</div></div>`+
+   (shooterMoa?`<p class="note" style="color:var(--ink)">That's almost exactly the gap between true MOA and shooter's MOA (1 in at 100 yd), so the turret is probably marked in shooter's MOA.</p>`:'')+
+   (r.id==='308'&&u==='moa'?`<p class="note">For your .308's 2.75 MOA gap at 740 to 1080 yd to come from tracking alone, this would need to read about 1.08 to 1.16. Anything near 1.00 means look elsewhere: zero, ranges or turret revolutions.</p>`:'')+
+   `<div class="btns"><button class="btn acc" id="ttApply" data-v="${f.toFixed(4)}">Apply to ${esc(r.name)} dials</button>${cur!==1?'<button class="btn" id="ttReset">Reset to 1.000</button>':''}</div><p class="note">${curTxt}Applying divides every elevation dial by the factor, so the turret ends up where the bullet needs it.</p>`}
+
 // ---------- Target card ----------
 function tgtEnv(t){const o={angle:+t.ang||0};if(t.az!==''&&t.az!=null&&isFinite(+t.az)){o.az=+t.az;if(S.wxDir!=null){const rel=((S.wxDir-o.az)%360+360)%360;o.clock=Math.round(rel/30)%12||12}}return o}
 function renderTargets(full=true){const r=R(),u=r.units,ul=u==='moa'?'MOA':'mil';
@@ -514,7 +589,7 @@ function renderDope(){const r=R(),ld=L(),pts=corrections(r,ld),fo=fitOffset(pts)
 let tmr;const later=(fn)=>{clearTimeout(tmr);tmr=setTimeout(fn,120)};
 const recalc=()=>{save();later(()=>{solveNow();renderCard();renderRifles();if(S.tab==='tgt')renderTargets(false)})};
 function showTab(t){S.tab=t;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
-  document.querySelectorAll('.tab').forEach(x=>x.hidden=x.id!=='tab-'+t);if(t==='tgt')renderTargets();save();window.scrollTo(0,0)}
+  document.querySelectorAll('.tab').forEach(x=>x.hidden=x.id!=='tab-'+t);if(t==='tgt')renderTargets();if(t==='log')renderLog();if(t==='rifle')renderTrack();save();window.scrollTo(0,0)}
 function setRange(v){const max=+$('r_sl').max;S.range=Math.max(25,Math.min(max,Math.round(v)));save();solveNow();renderCard()}
 function bind(){
   document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
@@ -535,6 +610,13 @@ function bind(){
       if(!a){$('trOut').innerHTML='<p class="note">Needs at least two recorded points in use for this load.</p>';return}
       $('trOut').innerHTML=`<p class="note" style="color:var(--ink)">Your recorded points miss the math by ${fmt(toU(a.rms0,u),u)} ${ul} on average. Matching them by velocity needs <b>${Math.round(a.v)} fps</b> (leaves ±${fmt(toU(a.rms,u),u)}); by BC it needs <b>${c.v.toFixed(3)}</b> (leaves ±${fmt(toU(c.rms,u),u)}). If neither is believable, the gap is more likely the scope, zero or ranges than the bullet.</p><div class="btns"><button class="btn" data-trset="mv" data-v="${Math.round(a.v)}">Use ${Math.round(a.v)} fps</button><button class="btn" data-trset="bc" data-v="${c.v.toFixed(3)}">Use BC ${c.v.toFixed(3)}</button></div>`},30);return}
     if(b.dataset.trset){const ld=L();ld[b.dataset.trset]=+b.dataset.v;zc.clear();save();$('trOut').innerHTML=`<p class="note">Set ${b.dataset.trset==='mv'?'MV':'BC'} to ${b.dataset.v}. Change it back on the load if you prefer.</p>`;renderLoad();renderRifles();renderDope();solveNow();renderCard();return}
+    if(b.dataset.shot)return logShot(b.dataset.shot);
+    if(b.dataset.lgdel!=null){if(b.dataset.armed){S.log.splice(+b.dataset.lgdel,1);save();renderLog()}else{b.dataset.armed=1;b.textContent='Delete?'}return}
+    if(id==='lgWe'){S.env.wErr=+b.dataset.v;save();fillEnv();solveNow();renderLog();return}
+    if(id==='lgDope'){const n=hitsToDope();save();renderDope();solveNow();renderCard();$('lgNote').textContent=n?`Added hits at ${n} range${n>1?'s':''} to the Rifle tab as a dope session for ${L().name}. Your corrections now include them.`:`No hits logged yet for ${L().name}.`;return}
+    if(id==='lgCopy'){const h='time,rifle,load,range_m,dial_app,dialled,unit,wind_hold,wind_mph,clock,temp_c,press_hpa,shape,size_mm,result,predicted';const t=[h,...S.log.map(q=>[new Date(q.t).toISOString(),q.rn,q.ld,Math.round(q.m),q.dial,q.used??'',q.u,q.wind,q.ws,q.clock,q.temp,q.press,q.shape,q.mm,q.res,q.p??''].map(v=>/[,"]/.test(String(v))?`"${String(v).replace(/"/g,'""')}"`:v).join(','))].join('\n');navigator.clipboard?.writeText(t).then(()=>b.textContent='Copied',()=>b.textContent='Copy not allowed here');return}
+    if(id==='ttApply'){R().track=+b.dataset.v;zc.clear();save();renderTrack();renderDope();solveNow();renderCard();return}
+    if(id==='ttReset'){R().track=1;save();renderTrack();renderDope();solveNow();renderCard();return}
     if(id==='wxBtn')return liveWx();
     if(id==='cmpBtn')return compass();
     if(id==='sunBtn'){setSun(!S.sun);save();return solveNow()}
@@ -565,6 +647,8 @@ function bind(){
     if(t.id.startsWith('c_')){S.card[t.id.slice(2)]=t.value;return recalc()}
     if(t.dataset.ldK){const k=t.dataset.ldK;L()[k]=(k==='name'||k==='type'||k==='ptTxt')?t.value:+t.value;zc.clear();sgNote();if(k==='name')renderLoad();return recalc()}
     if(t.dataset.rfK){const k=t.dataset.rfK,r=R();r[k]=(k==='name'||k==='scope'||k==='units')?t.value:+t.value;zc.clear();if(k==='name')renderRifles();sgNote();return recalc()}
+    if(t.id.startsWith('tt_'))return renderTrack();
+    if(t.id==='lg_dial')return;
     if(t.dataset.tg!=null){const tg=S.targets[+t.dataset.tg],k=t.dataset.k;tg[k]=(k==='n'||k==='shape'||k==='az')?t.value:+t.value;save();later(()=>renderTargets(false));return}
     if(t.dataset.ds!=null){const s=R().dope[+t.dataset.ds],k=t.dataset.k;s[k]=k==='zero'?+t.value:t.value;return recalc()}
   });

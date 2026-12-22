@@ -1,5 +1,5 @@
 // Field dope offline cache. Bump VERSION whenever index.html changes so phones pick up the new build.
-const VERSION = 'fd-v2';
+const VERSION = 'fd-v3';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
