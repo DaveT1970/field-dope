@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Field dope</title>
-<meta name="claude:search" content="A ballistics calculator for long range rifle shooting, made for phones. Pick a rifle and load, enter range, weather and wind, and read elevation and windage in mil or MOA with turret clicks, plus a printable-style dope card. Cards come from a point-mass G1/G7 solver and can be corrected to the shooter's own recorded field dope. Includes a shot log, scope tracking test, powder temperature, truing, aerodynamic jump, two winds, a target card with hit chance. Saved shooting spots, phone location and live weather fill in altitude, latitude, pressure, temperature and wind. Dark sci-fi HUD look with a high-contrast sun mode. Similar to a Kestrel or Applied Ballistics solver.">
+<meta name="claude:search" content="A ballistics calculator for long range rifle shooting, made for phones. Pick a rifle and load, enter range, weather and wind, and read elevation and windage in mil or MOA with turret clicks, plus a printable-style dope card. Cards come from a point-mass G1/G7 solver and can be corrected to the shooter's own recorded field dope. Imports Garmin chronograph CSV sessions. Includes a shot log, scope tracking test, powder temperature, truing, aerodynamic jump, two winds, a target card with hit chance. Saved shooting spots, phone location and live weather fill in altitude, latitude, pressure, temperature and wind. Dark sci-fi HUD look with a high-contrast sun mode. Similar to a Kestrel or Applied Ballistics solver.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -232,6 +232,14 @@ nav button.on{color:#46e6ff;border-color:#1b3a52;background:#0a1420;text-shadow:
     <div class="grid" id="loadForm"></div>
     <div class="btns"><button class="btn" id="ldCopy">Copy as new load</button><button class="btn" id="ldDel">Delete load</button></div>
     <p class="note" id="sgNote"></p>
+  </div>
+  <div class="card">
+    <h2>Garmin chrono sessions</h2>
+    <p class="sub">In ShotView on your phone, open a session, tap the three dots, choose Export as CSV and save it to Files. Then pick it here. It goes into the load selected above.</p>
+    <label>ShotView CSV file<input id="gx_file" type="file" accept=".csv,text/csv,text/plain"></label>
+    <details style="margin-top:8px"><summary class="note" style="cursor:pointer">Or paste the CSV text</summary><textarea id="gx_txt" rows="4" placeholder="Paste the exported CSV here"></textarea><div class="btns"><button class="btn" id="gxRead">Read pasted text</button></div></details>
+    <div id="gxOut" style="margin-top:10px"></div>
+    <div id="gxHist" style="margin-top:10px"></div>
   </div>
   <div class="card">
     <h2>Rifle and scope</h2>
@@ -484,6 +492,40 @@ function renderHit(m){const h=hitChance(m,S.env.shape,+S.env.plate||300),u=R().u
   if(!h){$('hitOut').textContent='';return}
   $('hitOut').innerHTML=`<div class="o"><div class="l">First-round hit, ${esc(S.env.plate)} mm ${esc(S.env.shape)} at ${S.range} ${S.ru}</div><div class="big">${pctTxt(h.p)}</div><div class="c">Spread ±${toU(h.sv,u).toFixed(2)} up/down, ±${toU(h.sh,u).toFixed(2)} left/right (${ul}, 1 SD). Biggest cause: ${esc(h.big[0])}.</div></div>`+
    `<div style="margin-top:8px">${h.parts.map(q=>{const v=Math.max(q[1],q[2]),mx=Math.max(...h.parts.map(z=>Math.max(z[1],z[2])))||1;return `<div style="display:grid;grid-template-columns:8.5em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:14px;margin:3px 0"><span>${q[0]}</span><span style="height:8px;background:var(--line);border-radius:2px"><span style="display:block;height:8px;width:${(v/mx*100).toFixed(0)}%;background:var(--cy);border-radius:2px"></span></span><span class="num" style="text-align:right">${toU(v,u).toFixed(2)}</span></div>`}).join('')}</div>`}
+// ---------- Garmin ShotView CSV import ----------
+function parseCSV(t){const rows=[];let row=[],f='',q=false;t=t.replace(/^\uFEFF/,'');
+  for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=c}
+  if(f!==''||row.length){row.push(f);rows.push(row)}return rows.map(r=>r.map(x=>x.trim()))}
+function parseShotView(text){const rows=parseCSV(text),num=v=>{const n=parseFloat(String(v).replace(/[^\d.\-]/g,''));return isFinite(n)?n:null};
+  const hi=rows.findIndex(r=>r.some(c=>/^speed\s*\(/i.test(c)));if(hi<0)return{err:'This does not look like a ShotView CSV: no SPEED column found. Export one session as CSV (several sessions come out as a spreadsheet, which this cannot read).'};
+  const H=rows[hi],si=H.findIndex(c=>/^speed\s*\(/i.test(c)),mps=/m\/?ps|m\/s/i.test(H[si]),k=mps?3.28084:1,ti=H.findIndex(c=>/^time$/i.test(c)),ni=H.findIndex(c=>/note/i.test(c));
+  const title=(rows.slice(0,hi).find(r=>r.some(c=>c))||[]).find(c=>c)||'';
+  const shots=[];for(const r of rows.slice(hi+1)){if(!/^\d+$/.test(r[0]||''))continue;const v=num(r[si]);if(v)shots.push({n:+r[0],v:v*k,t:ti>=0?r[ti]:'',note:ni>=0?r[ni]:''})}
+  if(!shots.length)return{err:'Found the SPEED column but no shots under it.'};
+  const lab=re=>{const r=rows.find(x=>re.test(x[0]||''));return r?r.slice(1).find(c=>c)||'':''};
+  const vs=shots.map(x=>x.v),n=vs.length,avg=vs.reduce((a,b)=>a+b,0)/n,sd=n>1?Math.sqrt(vs.reduce((a,b)=>a+(b-avg)**2,0)/(n-1)):0,es=Math.max(...vs)-Math.min(...vs);
+  const note=lab(/^session note/i),date=lab(/^date/i),src=[title,note,...shots.map(x=>x.note)].join(' '),tm=src.match(/(-?\d+(?:\.\d+)?)\s*°?\s*(C|F)\b/i);
+  const temp=tm?Math.round((tm[2].toUpperCase()==='F'?(+tm[1]-32)*5/9:+tm[1])*10)/10:null;
+  const gAvg=num(lab(/^average speed/i)),gSd=num(lab(/^std dev/i)),gEs=num(lab(/^spread/i));
+  return{title,note,date,n,avg:Math.round((gAvg!=null?gAvg*k:avg)*10)/10,sd:Math.round((gSd!=null?gSd*k:sd)*10)/10,es:Math.round((gEs!=null?gEs*k:es)*10)/10,temp,mps,shots:vs.map(v=>Math.round(v*10)/10)}}
+let gxPending=null;
+function showGx(res){const ld=L();if(res.err){gxPending=null;$('gxOut').innerHTML=`<p class="note" style="color:var(--warn)">${esc(res.err)}</p>`;return}gxPending=res;
+  $('gxOut').innerHTML=`<div class="o"><div class="l">${esc(res.title||'Chrono session')}${res.date?` · ${esc(res.date)}`:''}</div><div class="big">${Math.round(res.avg)}<small> fps</small></div><div class="c">${res.n} shots, SD ${res.sd}, spread ${res.es} fps${res.mps?' (converted from m/s)':''}${res.note?`. Note: ${esc(res.note)}`:''}</div></div>
+   <div class="grid" style="margin-top:8px"><label>Powder temperature °C${res.temp==null?' (not found in the file)':''}<input id="gx_temp" type="number" inputmode="decimal" value="${res.temp??''}" placeholder="what was it?"></label><label>Load<input type="text" value="${esc(ld.name)}" disabled></label></div>
+   <div class="btns"><button class="btn acc" id="gxSave" data-mode="both">Save and use as MV and SD</button><button class="btn" id="gxSave2" data-mode="log">Save to records only</button></div>`}
+function saveGx(mode){const ld=L(),res=gxPending;if(!res)return;const tv=$('gx_temp').value.trim(),temp=tv!==''&&isFinite(+tv)?+tv:null;
+  ld.chrono=ld.chrono||[];ld.chrono.push({at:Date.now(),title:res.title,date:res.date,note:res.note,n:res.n,avg:res.avg,sd:res.sd,es:res.es,temp,shots:res.shots});
+  if(temp!=null){const lines=(ld.ptTxt||'').split('\n').filter(l=>l.trim());lines.push(`${temp} ${Math.round(res.avg)}`);ld.ptTxt=lines.join('\n')}
+  let msg=`Saved to ${ld.name}'s records.`;
+  if(mode==='both'){ld.mv=Math.round(res.avg);ld.sd=res.sd;if(temp!=null)ld.ptRef=temp;zc.clear();msg=`MV set to ${ld.mv} fps and SD to ${ld.sd} fps${temp!=null?` at ${temp}°C`:''}. Saved to ${ld.name}'s records${temp!=null?' and added to its temperature readings':''}.`}
+  gxPending=null;$('gx_file').value='';save();renderLoad();renderRifles();solveNow();renderCard();renderDope();$('gxOut').innerHTML=`<p class="note" style="color:var(--ok)">${esc(msg)}</p>`;renderGxHist()}
+function renderGxHist(){const ld=L(),h=ld.chrono||[];if(!h.length){$('gxHist').innerHTML='';return}
+  const mx=Math.max(...h.map(x=>x.avg)),mn=Math.min(...h.map(x=>x.avg));
+  $('gxHist').innerHTML=`<h2 style="font-size:14px;margin-top:6px">${esc(ld.name)} chrono record</h2><div class="scroll"><table><thead><tr><th>Session</th><th>Shots</th><th>Avg</th><th>SD</th><th>ES</th><th>°C</th><th></th></tr></thead><tbody>${h.map((x,i)=>[x,i]).reverse().map(([x,i])=>`<tr><td>${esc(x.date||new Date(x.at).toLocaleDateString('en-GB'))}<br><span class="note" style="margin:0">${esc(x.title||'')}</span></td><td>${x.n}</td><td class="k">${Math.round(x.avg)}</td><td>${x.sd}</td><td>${x.es}</td><td>${x.temp??'–'}</td><td><button class="btn" data-gxdel="${i}" style="min-height:34px;padding:0 8px">✕</button></td></tr>`).join('')}</tbody></table></div>`+
+   (h.length>1?`<p class="note">Velocity across ${h.length} sessions runs ${Math.round(mn)} to ${Math.round(mx)} fps. A steady fall over time at the same temperature is the first sign of barrel wear.</p>`:'')}
+async function readGxFile(f){try{showGx(parseShotView(await f.text()))}catch(e){showGx({err:'Could not read that file.'})}}
+
 // ---------- Shot log ----------
 const SHOT={hit:'Hit',high:'Miss high',low:'Miss low',left:'Miss left',right:'Miss right'};
 function logShot(res){const r=R(),ld=L(),u=r.units,m=S.range*RU(),sol=solveRanges([m]),x=sol.rows[0];if(!x)return;
@@ -562,7 +604,7 @@ function renderCard(){
   const fo=fitOffset(pts);
   $('cardNote').textContent=(useC?(r.corr==='offset'?`Dial column is the math plus one constant offset of ${fo.c>0?'+':''}${fmt(toU(fo.c,u),u)} ${ul}, the average gap across your ${fo.n} recorded points (they scatter ±${fmt(toU(fo.rms,u),u)} around it). It eases in from nothing at your zero to the full offset at your closest recorded range. `:`Dial column is the math corrected to your recorded dope: the gap between what you dialled and the math is blended between your recorded ranges and held past the last one. `):'')+`Grey rows are under Mach 1.2. Wind includes spin drift${S.env.cor?' and Coriolis':''}. Same solver as the Long range moor simulator.`;
 }
-function renderLoad(){
+function renderLoad(){setTimeout(renderGxHist);
   const r=R(),ld=L();
   $('loads').innerHTML=r.loads.map((l,i)=>`<button data-ld="${i}" class="${i===r.load?'on':''}">${esc(l.name)}</button>`).join('');
   const f=[['name','Name','text'],['mv','Muzzle velocity fps'],['bc','BC'],['type','Drag model','sel'],['w','Bullet weight gr'],['len','Bullet length in'],['dia','Diameter in'],['sd','MV SD fps'],['ptRef','MV measured at powder °C'],['ptSens','Powder temp change, fps per °C']];
@@ -608,6 +650,9 @@ function bind(){
     if(b.dataset.tgdel!=null){if(b.dataset.armed){S.targets.splice(+b.dataset.tgdel,1);save();renderTargets()}else{b.dataset.armed=1;b.textContent='Tap again to delete'}return}
     if(id==='tgAdd'){S.targets.push({n:'Plate',r:S.range,shape:'round',mm:+S.env.plate||450,ang:0,az:''});save();return renderTargets()}
     if(id==='tgCopy'){const r=R(),u=r.units;const t=[`${r.name} ${L().name}  ${S.env.temp}C wind ${S.env.wind}mph ${S.env.clock}oc`,...S.targets.map(t=>{const m=+t.r*RU(),res=solveRanges([m],undefined,tgtEnv(t)),x=res.rows[0];if(!x)return t.n+' out of range';const useC=(r.corr||'blend')!=='math'&&res.pts.length,w=toU(x.wd,u);return `${t.n}\t${t.r}\t${fmt(toU(x.el+(useC?x.corr:0),u),u)}\t${fmt(Math.abs(w),u)}${w>0?'L':'R'}`})].join('\n');navigator.clipboard?.writeText(t).then(()=>b.textContent='Copied',()=>b.textContent='Copy not allowed here');return}
+    if(id==='gxRead'){showGx(parseShotView($('gx_txt').value));return}
+    if(id==='gxSave'||id==='gxSave2'){saveGx(b.dataset.mode);return}
+    if(b.dataset.gxdel!=null){if(b.dataset.armed){L().chrono.splice(+b.dataset.gxdel,1);save();renderGxHist()}else{b.dataset.armed=1;b.textContent='Delete?'}return}
     if(id==='ptFit'){const ld=L(),pts=(ld.ptTxt||'').split('\n').map(l=>l.trim().split(/[\s,;]+/).map(Number)).filter(a=>a.length>=2&&isFinite(a[0])&&isFinite(a[1])&&a[1]>500);
       if(pts.length<2||Math.max(...pts.map(q=>q[0]))-Math.min(...pts.map(q=>q[0]))<5){$('ptNote').textContent='Need two or more readings at least 5°C apart (10°C or more is better).';return}
       const n=pts.length,mt=pts.reduce((a,q)=>a+q[0],0)/n,mv=pts.reduce((a,q)=>a+q[1],0)/n,k=pts.reduce((a,q)=>a+(q[0]-mt)*(q[1]-mv),0)/pts.reduce((a,q)=>a+(q[0]-mt)**2,0);
@@ -654,13 +699,13 @@ function bind(){
     if(t.dataset.ldK){const k=t.dataset.ldK;L()[k]=(k==='name'||k==='type'||k==='ptTxt')?t.value:+t.value;zc.clear();sgNote();if(k==='name')renderLoad();return recalc()}
     if(t.dataset.rfK){const k=t.dataset.rfK,r=R();r[k]=(k==='name'||k==='scope'||k==='units'||k==='ret')?t.value:k==='ffp'?t.value==='1':+t.value;zc.clear();if(k==='name')renderRifles();sgNote();return recalc()}
     if(t.id.startsWith('tt_'))return renderTrack();
-    if(t.id==='lg_dial')return;
+    if(t.id==='lg_dial'||t.id==='gx_txt'||t.id==='gx_temp'||t.id==='gx_file')return;
     if(t.id==='r_mag'){if(+t.value>0){R().mag=+t.value;save();later(()=>{solveNow()})}return}
     if(t.dataset.tg!=null){const tg=S.targets[+t.dataset.tg],k=t.dataset.k;tg[k]=(k==='n'||k==='shape'||k==='az')?t.value:+t.value;save();later(()=>renderTargets(false));return}
     if(t.dataset.ds!=null){const s=R().dope[+t.dataset.ds],k=t.dataset.k;s[k]=k==='zero'?+t.value:t.value;return recalc()}
   });
   // render the load and dope forms again when leaving a field, so corrections tables update
-  document.addEventListener('change',e=>{const d=e.target.dataset;if(d.ldK||d.rfK||d.ds!=null)renderDope()});
+  document.addEventListener('change',e=>{if(e.target.id==='gx_file'&&e.target.files[0])return readGxFile(e.target.files[0]);const d=e.target.dataset;if(d.ldK||d.rfK||d.ds!=null)renderDope()});
 }
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
